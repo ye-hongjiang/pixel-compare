@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target=${1:-all}
-case "$target" in web|win32-x64|linux-x64|linux-arm64|all) ;; *) exit 2;; esac
+case "$target" in web|win32-x64|linux-x64|linux-arm64|standalone|all) ;; *) exit 2;; esac
 mkdir -p .build/desktop dist
 containers=()
 cleanup() {
@@ -31,6 +31,15 @@ docker exec "$web" bash scripts/build.sh
 version=$(docker exec "$web" node -p "require('./desktop/package.json').version")
 html="dist/PixelCompare-$version.html"
 docker exec "$web" cat "$html" >"$html"
+if [[ "$target" == standalone || "$target" == all ]]; then
+    install_tools nsis binutils
+    docker exec "$web" mkdir -p .build/desktop
+    for archive in .build/desktop/electron-v*.zip; do
+        if [[ -f "$archive" ]]; then docker cp "$archive" "$web":/src/.build/desktop/; fi
+    done
+    docker exec "$web" python3 -B scripts/standalone.py
+    docker cp "$web":/src/dist/. dist/
+fi
 if [[ "$target" == win32-x64 || "$target" == all ]]; then
     install_tools nsis g++-mingw-w64-x86-64-posix nlohmann-json3-dev
     docker exec "$web" python3 -B scripts/desktop.py win32-x64
@@ -49,9 +58,9 @@ if [[ "$target" == linux-* || "$target" == all ]]; then
     if [[ "$target" == all ]]; then
         docker exec "$id" python3 -B scripts/desktop.py linux-x64 linux-arm64
         docker exec "$id" python3 -B scripts/deb.py
-        docker exec "$web" cat "dist/PixelCompare-$version-windows-x64.exe" |
-            docker exec -i "$id" sh -c 'cat > "$1"' sh "dist/PixelCompare-$version-windows-x64.exe"
-        docker exec "$id" python3 -B scripts/release.py checksums
+        docker exec "$id" tar -C dist -cf - . | docker exec -i "$web" tar -C dist -xf -
+        docker exec "$web" python3 -B scripts/release.py checksums
+        docker cp "$web":/src/dist/SHA256SUMS dist/
     else
         docker exec "$id" python3 -B scripts/desktop.py "$target"
     fi

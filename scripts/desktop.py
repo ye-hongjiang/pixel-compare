@@ -42,23 +42,27 @@ def windows_icon(icons):
 
 
 def portable(archive, inputs):
-    compiler = shutil.which('makensis')
-    if not compiler:
-        raise RuntimeError('Windows packaging requires NSIS 3 with makensis on PATH')
     output = DIST / inputs.names['win32-x64']
     with TemporaryDirectory(dir=CACHE) as tmp:
         stage = Path(tmp)
         with ZipFile(archive) as package:
             package.extractall(stage)
-        (stage / 'app.ico').write_bytes(windows_icon(inputs.icons))
-        shutil.copyfile(ROOT / 'scripts/portable.nsi', stage / 'portable.nsi')
-        flag = '/' if os.name == 'nt' else '-'
-        subprocess.run([compiler, flag+'V2', flag+'DAPP_VERSION='+inputs.version,
-                        flag+'DOUTPUT_NAME='+output.name, 'portable.nsi'], cwd=stage, check=True)
-        check_size(stage / output.name)
-        (stage / output.name).replace(output)
+        compile_exe(stage, inputs, output)
     print(digest(output), output.name, flush=True)
 
+
+def compile_exe(stage, inputs, output, standalone=False):
+    compiler = shutil.which('makensis')
+    if not compiler:
+        raise RuntimeError('Windows packaging requires NSIS 3 with makensis on PATH')
+    (stage / 'app.ico').write_bytes(windows_icon(inputs.icons))
+    shutil.copyfile(ROOT / 'scripts/portable.nsi', stage / 'portable.nsi')
+    flag = '/' if os.name == 'nt' else '-'
+    subprocess.run([compiler, flag+'V2', flag+'DAPP_VERSION='+inputs.version,
+                    flag+'DOUTPUT_NAME='+output.name, 'portable.nsi'], cwd=stage, check=True)
+    if not standalone:
+        check_size(stage / output.name)
+    (stage / output.name).replace(output)
 
 
 def check_size(file):

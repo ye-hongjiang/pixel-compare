@@ -16,6 +16,9 @@ def artifact_names(version):
         raise ValueError('Expected a numeric major.minor.patch version')
     base = f'PixelCompare-{version}'
     return {
+        'standalone-win32-x64': f'{base}-windows-x64-standalone.exe',
+        'standalone-amd64': f'pixel-compare-standalone_{version}_amd64.deb',
+        'standalone-arm64': f'pixel-compare-standalone_{version}_arm64.deb',
         'web': f'{base}.html',
         'win32-x64': f'{base}-windows-x64.exe',
         'linux-x64': f'{base}-linux-x64.zip',
@@ -41,6 +44,7 @@ class BundleInputs:
                   b'script-src \'unsafe-inline\' \'unsafe-eval\' blob:; worker-src blob:; '
                   b'style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; '
                   b'base-uri \'none\'; form-action \'none\'">')
+        self.standalone_page = page.replace(b'<title>', policy+b'<title>', 1)
         page = (page[:start] + self.files.pop('bridge.js') + b'\nrunDesktop(()=>{\n'
                 + page[start:end] + b'\n})\n' + page[end:])
         self.files['PixelCompare.html'] = page.replace(b'<title>', policy+b'<title>', 1)
@@ -69,18 +73,23 @@ class BundleInputs:
         exe = archive.getinfo(executable)
         with archive.open(exe) as binary:
             header = binary.read(4096)
-        if windows:
-            offset = int.from_bytes(header[60:64], 'little')
-            if header[:2] != b'MZ' or header[offset:offset+4] != b'PE\0\0':
-                raise ValueError('Invalid Windows executable')
-            machine = int.from_bytes(header[offset+4:offset+6], 'little')
-            expected_cpu = 0x8664
-        else:
-            if not (exe.external_attr >> 16 & 0o111):
-                raise ValueError('Linux executable lost its execute bit')
-            if header[:6] != b'\x7fELF\x02\x01':
-                raise ValueError('Invalid Linux executable')
-            machine = int.from_bytes(header[18:20], 'little')
-            expected_cpu = {'linux-x64': 62, 'linux-arm64': 183}[target]
-        if machine != expected_cpu:
-            raise ValueError(f'Unexpected CPU type for {target}')
+        check_cpu(header, target, exe.external_attr >> 16)
+
+
+def check_cpu(header, target, mode):
+    windows = target == 'win32-x64'
+    if windows:
+        offset = int.from_bytes(header[60:64], 'little')
+        if header[:2] != b'MZ' or header[offset:offset+4] != b'PE\0\0':
+            raise ValueError('Invalid Windows executable')
+        machine = int.from_bytes(header[offset+4:offset+6], 'little')
+        expected_cpu = 0x8664
+    else:
+        if not (mode & 0o111):
+            raise ValueError('Linux executable lost its execute bit')
+        if header[:6] != b'\x7fELF\x02\x01':
+            raise ValueError('Invalid Linux executable')
+        machine = int.from_bytes(header[18:20], 'little')
+        expected_cpu = {'linux-x64': 62, 'linux-arm64': 183}[target]
+    if machine != expected_cpu:
+        raise ValueError(f'Unexpected CPU type for {target}')

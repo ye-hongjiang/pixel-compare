@@ -11,12 +11,16 @@ printf '{"recent":[{"refs":[{"name":"left.png","path":"%s/left.png"},{"name":"ri
 openbox >/tmp/openbox.log 2>&1 &
 # Wait for the window manager to advertise the desktop before mapping the first window.
 timeout 10 bash -c 'until xdotool get_desktop >/dev/null 2>&1; do sleep 0.1; done'
-app=/opt/pixel-compare/pixel-compare
+app=(/opt/pixel-compare/pixel-compare)
+if [[ ${1:-} == standalone ]]; then
+  # Only in the offline, disposable root container. Never pass this flag in the package.
+  app=(/opt/pixel-compare-standalone/pixel-compare --no-sandbox)
+fi
 launch() {
-  "$app" &
+  "${app[@]}" &
   pid=$!
   # On a cold start the window can take several seconds to appear.
-  win=$(timeout 30 xdotool search --sync --onlyvisible --limit 1 --name '^Pixel Compare$') ||
+  win=$(timeout 30 xdotool search --sync --onlyvisible --limit 1 --name '^(Home - )?Pixel Compare$') ||
     { echo 'Timed out waiting for the Pixel Compare window' >&2; exit 1; }
   sleep 3
   xdotool windowactivate --sync "$win"
@@ -81,7 +85,7 @@ close() {
   wait "$pid"
 }
 launch
-check_corners rounded
+if [[ ${1:-} != standalone ]]; then check_corners rounded; fi
 click 97 208
 sleep 2
 click 412 410
@@ -100,6 +104,14 @@ click 97 208
 sleep 2
 xdotool key ctrl+c sleep 0.3
 timeout 4 xclip -selection clipboard -o | grep 'Right: RGBA'
+if [[ ${1:-} == standalone ]]; then
+  click 1370 16
+  [[ $(window_size) == 1680x1100 ]]
+  click 1610 16
+  close
+  echo 'Standalone restored a locked comparison and toggled maximization offline.'
+  exit 0
+fi
 normal_size=$(window_size)
 click 1370 16
 [[ $(window_size) == 1680x1100 ]]

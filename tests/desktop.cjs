@@ -5,6 +5,7 @@ const path=require('node:path')
 const assert=require('node:assert/strict')
 const {png}=require('./fixtures.cjs')
 const exe=path.resolve(process.argv[2])
+const standalone=fs.existsSync(path.join(path.dirname(exe),'resources/app/main.cjs'))
 fs.mkdirSync('.build',{recursive:true})
 const base=fs.mkdtempSync(path.resolve('.build','desktop-test-'))
 const profile=path.join(base,'Pixel Compare')
@@ -13,12 +14,23 @@ const save=(file,n)=>fs.writeFileSync(file,png('sample',640,640,[n,20,30,255]).b
 const errors=[]
 let app,p
 async function launch(){
- app=await webview.launch(exe,base)
- p=app.p
+ if(standalone){
+  app=await require('playwright')._electron.launch({
+   executablePath:exe,args:['--user-data-dir='+profile],timeout:20000,
+   chromiumSandbox:true
+  })
+  p=await app.firstWindow({timeout:15000})
+  p.setDefaultTimeout(8000)
+  await p.waitForSelector('#new')
+  assert.equal(await app.evaluate(({app})=>app.getPath('userData')),profile)
+ }else{
+  app=await webview.launch(exe,base)
+  p=app.p
+ }
  p.on('pageerror',e=>errors.push(e.message))
  assert.equal(await p.evaluate(()=>typeof window.pixelDesktop),'object')
  assert.equal(await p.evaluate(()=>typeof require),'undefined')
- assert.equal(await p.isVisible('#titlebar'),false)
+ assert.equal(await p.isVisible('#titlebar'),process.platform==='linux')
  const rejected=await p.evaluate(async path=>{
   const api=window.pixelDesktop
   const attempts=[api.stat(path),api.read(path,1,1),
@@ -28,6 +40,14 @@ async function launch(){
  assert.deepEqual(rejected,['rejected','rejected','rejected'])
 }
 async function openPair(){
+ if(standalone){
+  await app.evaluate(({dialog},filePaths)=>{
+   dialog.showOpenDialog=async()=>({canceled:false,filePaths})
+  },[left,right])
+  await p.keyboard.press('Control+o')
+  await p.waitForSelector('#Info:enabled')
+  return
+ }
  await p.evaluate(paths=>{
   const rect=document.querySelector('#left').getBoundingClientRect()
   window.pixelReply(['drop',[paths,rect.x+10,rect.y+10]])
@@ -53,6 +73,25 @@ async function run(){
   await p.waitForSelector('#Info:enabled')
   if(process.platform==='linux')assert.equal(await p.innerText('#windowTitle'),'图像 1.png ↔ right.png')
   assert.equal(await p.getAttribute('#path0','title'),left)
+  if(standalone){
+   const dest=path.join(base,'difference.png')
+   await app.evaluate(({dialog},filePath)=>{
+    dialog.showSaveDialog=async()=>({canceled:false,filePath})
+   },dest)
+   await p.click('#SaveDiff')
+   for(let n=0;n<80&&!fs.statSync(dest,{throwIfNoEntry:false})?.size;n++)await p.waitForTimeout(100)
+   const data=fs.readFileSync(dest)
+   assert.equal(data.toString('ascii',1,4),'PNG')
+   assert.equal(data.readUInt32BE(16),640)
+   const before=fs.readFileSync(left)
+   await app.evaluate(({dialog},filePath)=>{
+    dialog.showSaveDialog=async()=>({canceled:false,filePath})
+   },left)
+   await p.click('#SaveDiff')
+   await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Choose another file'))
+   assert.deepEqual(fs.readFileSync(left),before)
+   console.log('Standalone PNG export and source protection OK')
+  }
   await p.click('#Blend')
   await p.fill('#val','32');await p.press('#val','Enter')
   await p.focus('#left');await p.keyboard.press('Enter');await point(10)

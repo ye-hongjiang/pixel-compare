@@ -34,11 +34,13 @@
 
 ### 桌面
 
-[Windows 宿主](../desktop/windows.cpp)使用 Win32 与系统 WebView2。窗口只加载映射到内存请求处理器的本地页面，拦截 HTTP 和 HTTPS 请求，拒绝其他导航及新窗口。应用不启动 HTTP 服务。[Linux 宿主](../desktop/linux.cpp)使用 GTK 3 和临时 WebKitGTK 上下文，以 `about:blank` 加载本地内容，启用网页进程沙箱并阻止后续导航。Linux 窗口保留 GTK 客户端装饰，由 GTK 管理四边和四角的调整大小区域。原生标题栏控件保持隐藏，页面绘制标题栏和按钮，宿主处理窗口移动、最大化与还原。
+Standalone 由 [Electron 主进程](../desktop/main.cjs)创建窗口并加载本地文件。[预加载脚本](../desktop/preload.cjs)用 contextBridge 提供固定接口，渲染器开启沙箱与上下文隔离，关闭 Node 集成。主进程验证调用页面和路径，系统选择器、真实拖放与历史可授权文件，拒绝网页导航、弹窗和外部网络请求。Linux 使用自绘标题栏，窗口边缘由 Electron 和窗口管理器处理。两个桌面版本共享会话文件，Standalone 通过 fs.watch 监测目录变更。
 
-[打包脚本](../scripts/bundle.py)仅在桌面副本加入内容安全策略和消息接口。网页没有系统文件接口。宿主只接受固定操作，系统选择器、外部文件拖放和原有历史中的绝对路径可授予只读权限。写入会话时再次验证路径。按块读图并检查大小和修改时间。导出 PNG 由系统保存对话框确定目的文件，不允许覆盖已授权源图。
+轻量版的 [Windows 宿主](../desktop/windows.cpp)使用 Win32 与系统 WebView2。窗口只加载映射到内存请求处理器的本地页面，拦截 HTTP 和 HTTPS 请求，拒绝其他导航及新窗口。应用不启动 HTTP 服务。[Linux 宿主](../desktop/linux.cpp)使用 GTK 3 和临时 WebKitGTK 上下文，以 `about:blank` 加载本地内容，启用网页进程沙箱并阻止后续导航。Linux 窗口保留 GTK 客户端装饰，由 GTK 管理四边和四角的调整大小区域。原生标题栏控件保持隐藏，页面绘制标题栏和按钮，宿主处理窗口移动、最大化与还原。
 
-沿用 `sessions.json`。Windows 位于 `%APPDATA%/Pixel Compare/`，Linux 位于 `${XDG_CONFIG_HOME:-$HOME/.config}/Pixel Compare/`。关闭前刷新比较参数，宿主收到保存请求后原子替换历史文件。Windows 使用 Shell 文件通知，Linux 使用 GFileMonitor，均由活动比较发起并辅以 800 ms 元数据检查。
+[打包脚本](../scripts/bundle.py)仅在桌面副本加入内容安全策略和消息接口。网页没有系统文件接口。宿主只接受固定操作，系统选择器、外部文件拖放和原有历史中的绝对路径可授予只读权限。写入会话时再次验证路径。轻量版分块读取，Standalone 使用只读文件句柄。两版均检查大小和修改时间。导出 PNG 由系统保存对话框确定目的文件，不允许覆盖已授权源图。
+
+沿用 `sessions.json`。Windows 位于 `%APPDATA%/Pixel Compare/`，Linux 位于 `${XDG_CONFIG_HOME:-$HOME/.config}/Pixel Compare/`。关闭前刷新比较参数，宿主收到保存请求后原子替换历史文件。轻量版在 Windows 使用 Shell 文件通知，Linux 使用 GFileMonitor，均由活动比较发起并辅以 800 ms 元数据检查。
 
 ### 浏览器
 
@@ -59,13 +61,14 @@
 1. [deps.sh](../scripts/deps.sh) 用 emcmake、CMake 和 Ninja 交叉编译依赖。
 2. [core.sh](../scripts/core.sh) 使用 em++、C++20 和 -O3，分别生成标量和 -msimd128 两个独立模块。静态链接三个图片库，WASM 线性内存可增长至 2 GiB。
 3. [build.sh](../scripts/build.sh) 分别用 WebWorker 和 DOM 类型检查两套 TypeScript 入口。[build.mjs](../scripts/build.mjs) 通过 esbuild 打包脚本，内嵌两个 WASM、Worker、CSS、图标和许可。许可包括 Ubuntu 包内的 Emscripten MIT 文本与 musl COPYRIGHT，非 Ubuntu 工具链需检查这两个文件路径。
-4. [desktop.py](../scripts/desktop.py) 由同一份 HTML 生成桌面页面，编译 C++17 宿主并检查归档条目、执行权限、内容和 CPU 架构。桌面包内的 `json-license.txt` 保留 nlohmann/json 的版权与许可。构建使用 [Ubuntu nlohmann-json3-dev](https://packages.ubuntu.com/noble/nlohmann-json3-dev) 的 MIT 许可头文件。Ubuntu 24.04 包 3.11.3-1 的 SHA-256 为 `85e4e95dc4bdc6034d593e1933ee88e085319fee36cae83c178e8ddc1a66e8fd`，Ubuntu 20.04 包 3.7.3-1 为 `6239d42dbf15f881711ace5d0530f56dadc761fb11270f1223f3b6945d975ca2`。
+4. [desktop.py](../scripts/desktop.py) 由同一份 HTML 生成桌面页面，编译 C++17 宿主并检查归档条目、执行权限、内容和 CPU 架构。轻量版包内的 `json-license.txt` 保留 nlohmann/json 的版权与许可。构建使用 [Ubuntu nlohmann-json3-dev](https://packages.ubuntu.com/noble/nlohmann-json3-dev) 的 MIT 许可头文件。Ubuntu 24.04 包 3.11.3-1 的 SHA-256 为 `85e4e95dc4bdc6034d593e1933ee88e085319fee36cae83c178e8ddc1a66e8fd`，Ubuntu 20.04 包 3.7.3-1 为 `6239d42dbf15f881711ace5d0530f56dadc761fb11270f1223f3b6945d975ca2`。
 5. Windows 使用 [Microsoft.Web.WebView2 1.0.4402.50](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50)，NuGet 归档 SHA-256 为 `ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b`。随包分发 x64 加载器 DLL 和原始许可证 `WebView2-LICENSE.txt`（BSD 三条款）。[NSIS 启动器](../scripts/portable.nsi)以普通用户权限展开本次运行的临时目录，退出后清理。WebView2 Runtime 由系统提供。
-6. [deb.py](../scripts/deb.py) 从两个 Linux ZIP 生成 XZ 压缩的 DEB，按架构将主程序和资源安装到 `/opt/pixel-compare/`。包内不设置 setuid 文件。版本取自 [desktop/package.json](../desktop/package.json)。
+6. [deb.py](../scripts/deb.py) 从两个轻量版 Linux ZIP 生成 XZ 压缩的 DEB，按架构将主程序和资源安装到 `/opt/pixel-compare/`。包内不设置 setuid 文件。版本取自 [desktop/package.json](../desktop/package.json)。
+7. [Standalone 打包器](../scripts/standalone.py)使用 [Electron 45.8.2](https://github.com/electron/electron/releases/tag/v45.8.2)。三个目标的 SHA-256 固定在脚本的 `DIGESTS` 中，可用该版本的 `SHASUMS256.txt` 复核。保留 Electron 的 MIT 许可 `LICENSE` 和 Chromium 的 `LICENSES.chromium.html`。Windows 临时展开目录和 Linux 的 `/opt/pixel-compare-standalone/` 均包含这两个文件。Linux DEB 仅为已校验的原版 chrome-sandbox 设置 root 所有的 4755 权限。发布包不关闭沙箱。升级运行时需更新版本和三个哈希，重建并复测全部独立包。
 
 ### Linux 兼容边界
 
-优先动态加载系统提供的 WebKitGTK 4.1，无此库时尝试 4.0。两者使用相同的 GTK 3 接口，各自加载匹配的 JavaScriptCore 和 libsoup。系统管理 GTK 和 WebKitGTK 的版本及安全更新。
+轻量版优先动态加载系统提供的 WebKitGTK 4.1，无此库时尝试 4.0。两者使用相同的 GTK 3 接口，各自加载匹配的 JavaScriptCore 和 libsoup。系统管理 GTK 和 WebKitGTK 的版本及安全更新。
 
 GTK 使用透明窗框时，宿主用 GTK 样式设置顶部圆角和阴影轮廓，再用 Cairo 对页面顶部两角做抗锯齿裁切。X11 使用不透明窗框时，窗口区域只能按整像素保留或剔除，弧线在低分辨率下可能有细小台阶。两种方式均保留 GTK 的调整大小区域，最大化时恢复矩形。
 

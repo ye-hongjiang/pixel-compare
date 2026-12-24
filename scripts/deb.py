@@ -52,10 +52,16 @@ def package(inputs, src, target, arch, output):
             dest.parent.mkdir(exist_ok=True, parents=True)
             dest.write_bytes(src.read(item))
             dest.chmod(0o755 if item.external_attr >> 16 & 0o111 else 0o644)
-        depends = [f'libc6 (>= {glibc_floor(app)})', *DESKTOP_LIBS]
-        (base / 'DEBIAN').mkdir()
-        (base / 'DEBIAN/control').write_text(f"""Package: pixel-compare
-Version: {inputs.version}
+        build_package(base, inputs.version, arch, output / inputs.names['deb-' + arch], DESKTOP_LIBS)
+
+
+def build_package(base, version, arch, package_file, libs, name='pixel-compare'):
+    app = base / 'opt' / name
+    label = 'Pixel Compare Standalone' if name.endswith('-standalone') else 'Pixel Compare'
+    depends = [f'libc6 (>= {glibc_floor(app)})', *libs]
+    (base / 'DEBIAN').mkdir()
+    (base / 'DEBIAN/control').write_text(f"""Package: {name}
+Version: {version}
 Architecture: {arch}
 Section: graphics
 Priority: optional
@@ -63,18 +69,17 @@ Maintainer: Pixel Compare <pixel-compare@localhost>
 Depends: {', '.join(depends)}
 Description: Compare two local images and inspect individual RGBA differences
 """)
-        (base / 'usr/share/applications').mkdir(parents=True)
-        (base / 'usr/share/applications/pixel-compare.desktop').write_text("""[Desktop Entry]
+    (base / 'usr/share/applications').mkdir(parents=True)
+    (base / f'usr/share/applications/{name}.desktop').write_text(f"""[Desktop Entry]
 Type=Application
-Name=Pixel Compare
-Exec=/opt/pixel-compare/pixel-compare
-Icon=/opt/pixel-compare/pixel-compare.png
+Name={label}
+Exec=/opt/{name}/pixel-compare
+Icon=/opt/{name}/pixel-compare.png
 Terminal=false
 Categories=Graphics;Viewer;
 """)
-        package_file = output / inputs.names['deb-' + arch]
-        subprocess.run(['dpkg-deb', '--root-owner-group', '-Zxz', '-z2', '--build', stage, package_file], check=True)
-        subprocess.run(['dpkg-deb', '--info', package_file], check=True)
+    subprocess.run(['dpkg-deb', '--root-owner-group', '-Zxz', '-z2', '--build', base, package_file], check=True)
+    subprocess.run(['dpkg-deb', '--info', package_file], check=True)
 
 
 def build_debs():

@@ -33,6 +33,8 @@ class ReleaseTests(unittest.TestCase):
         version, hashes = prepare(self.root, 'prepare')
         self.assertEqual(version, '1.2.4')
         self.assertEqual(set(hashes), {
+            'PixelCompare-1.2.4-windows-x64-standalone.exe',
+            'pixel-compare-standalone_1.2.4_amd64.deb', 'pixel-compare-standalone_1.2.4_arm64.deb',
             'PixelCompare-1.2.4.html', 'PixelCompare-1.2.4-windows-x64.exe',
             'PixelCompare-1.2.4-linux-x64.zip', 'PixelCompare-1.2.4-linux-arm64.zip',
             'pixel-compare_1.2.4_amd64.deb', 'pixel-compare_1.2.4_arm64.deb', SUMS})
@@ -41,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn('1.2.3', text)
         for name in hashes:
             self.assertIn('/releases/download/v1.2.4/' + name + ')', text)
-        self.assertEqual(len((self.dist / SUMS).read_text().splitlines()), 6)
+        self.assertEqual(len((self.dist / SUMS).read_text().splitlines()), 9)
         self.assertEqual(prepare(self.root, 'check'), (version, hashes))
 
     def test_desktop_limit_is_strict_and_decimal(self):
@@ -50,6 +52,10 @@ class ReleaseTests(unittest.TestCase):
                 continue
             with self.subTest(path=path), path.open('r+b') as handle:
                 handle.truncate(30_000_000)
+                if 'standalone' in path.name:
+                    prepare(self.root, 'checksums')
+                    handle.truncate(1)
+                    continue
                 with self.assertRaisesRegex(ValueError, '30 MB'):
                     prepare(self.root, 'checksums')
                 handle.truncate(1)
@@ -76,15 +82,20 @@ class ReleaseTests(unittest.TestCase):
             expected = release if valid else dict(release, assets=release['assets'][:-1])
             outputs = ['head', '', '{"commit":{"sha":"head"}}', '[]', '{"id":42}', '',
                        json.dumps(expected), json.dumps(dict(release, draft=False, html_url='test'))]
-            with patch('release.subprocess.check_output', side_effect=outputs) as run:
+            with patch('release.ROOT', self.root), patch('release.subprocess.check_output', side_effect=outputs) as run:
                 if valid:
                     publish(version, hashes)
                 else:
                     with self.assertRaisesRegex(ValueError, 'Remote release'):
                         publish(version, hashes)
                 calls = [call.args[0] for call in run.call_args_list]
+                notes = next(a for a in calls[4] if a.startswith('body='))[5:]
+                self.assertIn(notes, self.readme.read_text(encoding='utf8'))
+                for item in ('Standalone', 'Electron', 'Chromium', 'Node.js', 'V8', 'WebView2', 'WebKitGTK', 'libwebkit2gtk-4.1-0',
+                             'libwebkit2gtk-4.0-37', 'sudo dpkg -i', 'sudo apt install'):
+                    self.assertIn(item, notes)
                 self.assertEqual(any('PATCH' in cmd for cmd in calls), valid)
-                self.assertEqual({Path(p).name for p in calls[5][-7:]}, set(hashes))
+                self.assertEqual({Path(p).name for p in calls[5][-len(hashes):]}, set(hashes))
 
     def test_existing_tag_is_never_overwritten(self):
         with patch('release.subprocess.check_output', side_effect=[
