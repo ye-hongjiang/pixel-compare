@@ -73,12 +73,12 @@ def stage_runtime(target, app, inputs):
             helper.chmod(0o4755)
     dest = app / 'resources/app'
     dest.mkdir(parents=True)
-    package = json.loads(inputs.files['package.json'])
+    package = json.loads(inputs.package)
     package['main'] = 'main.cjs'
     (dest / 'package.json').write_text(json.dumps(package), encoding='utf8')
     for name in ('main.cjs', 'preload.cjs'):
         shutil.copyfile(ROOT / 'desktop' / name, dest / name)
-    (dest / 'PixelCompare.html').write_bytes(inputs.standalone_page)
+    (dest / 'PixelCompare.html').write_bytes(inputs.desktop_page(target, standalone=True))
     (dest / 'pixel-compare.png').write_bytes(inputs.icons[-1])
     if not win:
         (app / 'pixel-compare.png').write_bytes(inputs.icons[-1])

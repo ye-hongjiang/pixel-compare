@@ -158,6 +158,17 @@ async function run(){
   const r=await session(browser,'unsupported')
   assert.ok(await r.isDisabled('#AutoReload'))
   assert.equal(await r.getAttribute('#AutoReload','aria-pressed'),'false')
+  for(const [side,file] of [['left',left],['right',right]]){
+   const selection=r.waitForEvent('filechooser')
+   await r.click('#'+side+' .empty button')
+   await (await selection).setFiles(file)
+   await r.waitForSelector('#'+side+' canvas')
+  }
+  await r.waitForSelector('#Info:enabled')
+  await r.focus('#left');await r.keyboard.press('Enter')
+  await pixel(r,'left',155)
+  await pixel(r,'right',144)
+  await r.click('#NewCompare')
   const chooser=r.waitForEvent('filechooser')
   await r.click('#left .empty button')
   await (await chooser).setFiles([left,right])

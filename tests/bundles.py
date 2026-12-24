@@ -23,7 +23,7 @@ class BundleTests(unittest.TestCase):
         elf = bytearray(64)
         elf[:6] = b'\x7fELF\x02\x01'
         elf[18:20] = (62).to_bytes(2, 'little')
-        files = {APP + name: data for name, data in self.inputs.files.items()}
+        files = {APP + name: data for name, data in self.inputs.native_files(target).items()}
         files[PREFIX + 'json-license.txt'] = b'license'
         files[PREFIX + 'pixel-compare.png'] = self.inputs.icons[-1]
         files.update(changes or {})
@@ -40,13 +40,24 @@ class BundleTests(unittest.TestCase):
     def test_matching_inputs(self):
         self.verify()
 
+    def test_about_platform(self):
+        for target, label in [('win32-x64', 'Windows x64'), ('linux-x64', 'Linux x64'), ('linux-arm64', 'Linux arm64')]:
+            for standalone in (False, True):
+                with self.subTest(target=target, standalone=standalone):
+                    page = self.inputs.desktop_page(target, standalone=standalone)
+                    self.assertIn(f'<meta name="pixel-compare-platform" content="{label}">'.encode(), page)
+                    self.assertIn(b'Content-Security-Policy', page)
+                    self.assertEqual(b'runDesktop(()=>{' in page, not standalone)
+        with self.assertRaisesRegex(ValueError, 'Stale PixelCompare.html'):
+            self.verify({APP + 'PixelCompare.html': self.inputs.desktop_page('linux-arm64')})
+
     def test_linux_targets_emit_only_the_requested_deb(self):
         for cpu, arch, machine in [('x64', 'amd64', 62), ('arm64', 'arm64', 183)]:
             with self.subTest(cpu=cpu), tempfile.TemporaryDirectory() as tmp:
                 header = bytearray(64)
                 header[:6] = b'\x7fELF\x02\x01'
                 header[18:20] = machine.to_bytes(2, 'little')
-                files = dict(self.inputs.files)
+                files = self.inputs.native_files('linux-' + cpu)
                 files['pixel-compare'] = header
                 files['pixel-compare.png'] = self.inputs.icons[-1]
                 files['json-license.txt'] = b'license'

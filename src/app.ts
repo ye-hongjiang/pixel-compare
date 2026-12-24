@@ -10,8 +10,7 @@ const $=(id:string):any=>document.getElementById(id), fmt=n=>n.toLocaleString('e
 const panes:any[]=['left','right','diff'].map($), levels=[1,2,5,10,15,20,25,33,50,67,75,100,125,150,175,200,300,400,500,600,800,1000,1200,1500,1600,2000];
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,txt?:any)=>{let e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e};
 const btn=(txt,fn)=>{let b=make('button',txt);b.onclick=fn;return b};
-function updateBrandIcon(){
- const size=Math.max(5,Math.round(16*devicePixelRatio))
+function cubeCanvas(size:number){
  const canvas=make('canvas')
  canvas.width=canvas.height=size
  const context=canvas.getContext('2d')
@@ -19,7 +18,11 @@ function updateBrandIcon(){
   context.fillStyle=colors[k]
   context.fillRect(x,y,w,h)
  })
- const mark=canvas.toDataURL()
+ return canvas
+}
+function updateBrandIcon(){
+ const size=Math.max(5,Math.round(16*devicePixelRatio))
+ const mark=cubeCanvas(size).toDataURL()
  desktop?.setIcon(mark)
  const favicon=document.querySelector<HTMLLinkElement>('link[rel=icon]')
  favicon.type='image/png'
@@ -55,8 +58,9 @@ for(const id of ['actual','fit','toggle','gray'] as const){
 }
 let messageTimer;
 function note(text){$('notice').textContent=text;$('notice').hidden=false;clearTimeout(messageTimer);messageTimer=setTimeout(()=>$('notice').hidden=true,3200)}
-function dialog(title,body,choices?:[string,(()=>unknown)?][]){
- let box=$('box');if(box.open)box.close();box.replaceChildren(make('h3',title),typeof body==='string'?make('p',body):body);
+function dialog(title,body,choices?:[string,(()=>unknown)?][],heading:HTMLElement=make('h3',title)){
+ let box=$('box');if(box.open)box.close();box.setAttribute('aria-label',title)
+ box.replaceChildren(heading,typeof body==='string'?make('p',body):body);
  let line=make('div');line.className='actions';
  for(let [name,fn] of choices||[['OK']]){let b=btn(name,()=>{box.close();fn?.()});if(!line.children.length)b.className='primary';line.append(b)}
  box.append(line);box.showModal()
@@ -877,6 +881,28 @@ async function copyImage(side,save=false){
  }catch(error){note(error.message)}
 }
 
+declare const BUILD_INFO:{version:string,updated?:string,commit?:string,modified:boolean}
+function about(){
+ const {version,updated,commit,modified}=BUILD_INFO
+ const platform=document.querySelector<HTMLMetaElement>('meta[name="pixel-compare-platform"]')?.content||'Web'
+ const heading=make('div'),brand=make('div')
+ const mark=cubeCanvas(Math.round((matchMedia('(max-width:460px)').matches?56:72)*devicePixelRatio))
+ mark.setAttribute('aria-hidden','true')
+ heading.className='aboutHeading'
+ brand.append(make('h3','Pixel Compare'),make('p','Version '+version+'  ·  '+platform))
+ heading.append(mark,brand)
+ const rows=[
+  ['Updated',updated||'Unavailable'],
+  ['Commit',commit||'Unavailable']
+ ]
+ if(modified)rows.push(['Source','Local changes'])
+ const details=make('dl')
+ details.className='about'
+ for(const [label,value] of rows)details.append(make('dt',label),make('dd',value))
+ if(modified)details.lastElementChild.className='modified'
+ const text=['Pixel Compare','Version: '+version,'Platform: '+platform,...rows.map(row=>row.join(': '))].join('\n')
+ dialog('About Pixel Compare',details,[['OK'],['Copy info',()=>copy(text)]],heading)
+}
 function keyboardHelp(){
  const rows=[
   ['Ctrl+N / Ctrl+T','New Session'],
@@ -966,12 +992,15 @@ function toolState(){
 }
 function tools(){
  $('bar').hidden=home;
+ const helpTools=[
+  ['Help','Help',keyboardHelp,'Keyboard & Mouse (F1)'],
+  ['About','About',about,'About Pixel Compare']
+ ]
  if(home){
   addTools('nav',[
    ['Home','Home',goHome],null,
    ['NewCompare','New Session',()=>show(fresh()),'New Session (Ctrl+N)'],
-    null,
-   ['Help','Help',keyboardHelp,'Keyboard & Mouse (F1)']
+   null,...helpTools
   ]);
   $('Home').classList.add('on');$('Home').setAttribute('aria-current','page');
   $('bar').replaceChildren();return
@@ -984,7 +1013,7 @@ function tools(){
   ['CopyRight','Copy Right',()=>copyImage(1),'Copy Right Image'],
   ['CopyDiff','Copy Diff',()=>copyImage(2),'Copy Difference Image'],
   ['SaveDiff','Save Diff',()=>copyImage(2,true),'Save Difference As PNG'],null,
-  ['Help','Help',keyboardHelp,'Keyboard & Mouse (F1)']
+  ...helpTools
  ]);
  addTools('bar',[
   ['Tol','Tol',()=>setMode('Tol'),'Tolerance Mode (Ctrl+1)'],

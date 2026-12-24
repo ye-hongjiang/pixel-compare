@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # Run only in a disposable Xvfb display with the repository fixtures in test/.
 set -euo pipefail
-export LANG=C.UTF-8 XDG_CONFIG_HOME="$(mktemp -d)"
+export LANG=C.UTF-8 XDG_CONFIG_HOME="$(mktemp -d)" HOME="$(mktemp -d)"
 profile="$XDG_CONFIG_HOME/Pixel Compare"
-mkdir -p "$profile"
-cp test/msaa-none.png "$XDG_CONFIG_HOME/left.png"
-cp test/msaa.png "$XDG_CONFIG_HOME/right.png"
-printf '{"recent":[{"refs":[{"name":"left.png","path":"%s/left.png"},{"name":"right.png","path":"%s/right.png"}]}],"saved":[]}' \
-  "$XDG_CONFIG_HOME" "$XDG_CONFIG_HOME" >"$profile/sessions.json"
+cp test/msaa-none.png "$HOME/left.png"
+cp test/msaa.png "$HOME/right.png"
 openbox >/tmp/openbox.log 2>&1 &
 # Wait for the window manager to advertise the desktop before mapping the first window.
 timeout 10 bash -c 'until xdotool get_desktop >/dev/null 2>&1; do sleep 0.1; done'
@@ -26,6 +23,17 @@ launch() {
   xdotool windowactivate --sync "$win"
 }
 click() { xdotool mousemove --window "$win" "$1" "$2" click 1 sleep 0.3; }
+pick_image() {
+  local dialog width height
+  click "$1" 370
+  dialog=$(timeout 15 xdotool search --sync --onlyvisible --limit 1 --name '^Open (Files|Images)$')
+  # Home contains exactly the two sample files. Select a row and press Open.
+  xdotool windowactivate --sync "$dialog" key alt+Home sleep 0.8
+  xdotool mousemove --window "$dialog" 209 "$2" click 1 sleep 0.3
+  read -r width height < <(xdotool getwindowgeometry "$dialog" | awk -F'[ x]+' '/Geometry:/ {print $(NF-1),$NF}')
+  xdotool mousemove --window "$dialog" "$((width-55))" "$((height-25))" click 1 sleep 1
+  [[ $(xdotool getactivewindow) == "$win" ]]
+}
 double_click_title() {
   xdotool mousemove --window "$win" 700 20 sleep 0.1 click --repeat 2 --delay 100 1 sleep 0.5
 }
@@ -86,7 +94,9 @@ close() {
 }
 launch
 if [[ ${1:-} != standalone ]]; then check_corners rounded; fi
-click 97 208
+click 442 130
+pick_image 361 83
+pick_image 1080 106
 sleep 2
 click 412 410
 xdotool key ctrl+c sleep 0.3
@@ -98,6 +108,7 @@ import json,sys
 entry, = json.load(open(sys.argv[1]))['recent']
 assert entry['mode']=='Blend' and entry['pin'] is not None,entry
 assert entry['refs'][0]['path'].endswith('/right.png'),entry
+assert entry['refs'][1]['path'].endswith('/left.png'),entry
 PY
 launch
 click 97 208

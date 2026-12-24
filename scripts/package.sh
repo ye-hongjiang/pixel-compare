@@ -20,6 +20,7 @@ create_builder() {
 install_tools() {
     docker exec -e DEBIAN_FRONTEND=noninteractive "$id" apt-get install -y --no-install-recommends "$@"
 }
+revision=$(bash scripts/revision.sh)
 create_builder ubuntu:24.04
 web=$id
 docker cp assets/fonts "$web":/src/assets/
@@ -27,7 +28,7 @@ for file in .build/sources/{zlib,libpng,jpeg}.tar.gz .build/sources/webview2.zip
     if [[ -f "$file" ]]; then docker cp "$file" "$web":/src/.build/sources/; fi
 done
 install_tools ca-certificates curl emscripten nodejs node-typescript esbuild cmake make ninja-build xz-utils python3
-docker exec "$web" bash scripts/build.sh
+docker exec -e PIXEL_COMPARE_REVISION="$revision" "$web" bash scripts/build.sh
 version=$(docker exec "$web" node -p "require('./desktop/package.json').version")
 html="dist/PixelCompare-$version.html"
 docker exec "$web" cat "$html" >"$html"

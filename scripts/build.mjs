@@ -2,7 +2,11 @@ import {execFileSync} from 'node:child_process'
 import webPath from './web-path.cjs'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs'
 const read=path=>readFileSync(path,'utf8')
-const build=name=>execFileSync('esbuild',['src/'+name+'.ts','--bundle','--format=iife','--target=es2020','--minify'],{encoding:'utf8'})
+const revision=process.env.PIXEL_COMPARE_REVISION??execFileSync('bash',['scripts/revision.sh'],{encoding:'utf8'})
+const [commit,updated,state]=revision.trim().split(' ')
+const {version}=JSON.parse(read('desktop/package.json'))
+const buildInfo={version,commit,updated,modified:state==='modified'}
+const build=(name,...flags)=>execFileSync('esbuild',['src/'+name+'.ts','--bundle','--format=iife','--target=es2020','--minify',...flags],{encoding:'utf8'})
 const glue=name=>'(()=>{'+read('.build/'+name+'.js')+'\nreturn createCore})()'
 const binary=name=>readFileSync('.build/'+name+'.wasm').toString('base64')
 const worker=`
@@ -28,7 +32,7 @@ const page=read('src/index.html').replace('../'+fontFile,fontUrl)
     .replaceAll('brand/favicon.svg',favicon)+
     '<script id="licenses" type="text/plain">'+inline(fontLicense+'\n\n'+notices)+'</script>\n'+
     '<script id="worker" type="text/plain">'+inline(worker)+'</script>\n'+
-    '<script>'+inline(build('app'))+'</script>\n</body></html>\n'
+    '<script>'+inline(build('app','--define:BUILD_INFO='+JSON.stringify(buildInfo)))+'</script>\n</body></html>\n'
 mkdirSync('dist',{recursive:true})
 writeFileSync(webPath,page)
 console.log(webPath,Buffer.byteLength(page),'bytes')

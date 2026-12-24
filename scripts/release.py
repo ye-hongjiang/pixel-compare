@@ -1,6 +1,7 @@
 """Prepare versioned downloads and publish a verified GitHub release."""
 import argparse
 import json
+import re
 import subprocess
 
 from bundle import ROOT, MAX_DOWNLOAD, artifact_names
@@ -94,6 +95,24 @@ def downloads(text, version, root):
     return text.split(START)[0] + START + '\n' + block + '\n' + END + text.split(END)[1]
 
 
+def remove_old_downloads(dist, version):
+    if dist.resolve() != dist.parent.resolve() / 'dist':
+        raise ValueError('Refusing to clean a redirected dist directory')
+    current = tuple(map(int, version.split('.')))
+    for path in dist.iterdir():
+        match = re.match(r'(?:PixelCompare-|pixel-compare(?:-standalone)?_)([0-9]+\.[0-9]+\.[0-9]+)', path.name)
+        if not match or path.is_symlink() or not path.is_file():
+            continue
+        previous = tuple(map(int, match[1].split('.')))
+        if previous >= current:
+            continue
+        old = '.'.join(map(str, previous))
+        names = set(artifact_names(old).values())
+        names.update(f'PixelCompare-{old}-linux-{cpu}.zip' for cpu in ('x64', 'arm64'))
+        if path.name in names:
+            path.unlink()
+
+
 def prepare(root, action):
     version = json.loads((root / 'desktop/package.json').read_bytes())['version']
     dist = root / 'dist'
@@ -121,6 +140,8 @@ def prepare(root, action):
     if manifest.read_bytes() != content:
         raise ValueError('SHA256SUMS does not match the release files')
     hashes[SUMS] = digest(manifest)
+    if action == 'prepare':
+        remove_old_downloads(dist, version)
     return version, hashes
 
 

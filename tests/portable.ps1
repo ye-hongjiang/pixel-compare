@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path '.build' | Out-Null
 $root = Join-Path (Resolve-Path '.build').Path ('portable-' + [guid]::NewGuid())
 $download = Join-Path $root 'Download 文件夹'
-$temp = Join-Path $root 'Temp'
+# NSIS may inherit a Windows 8.3 path. Chromium keeps the tilde in file URLs.
+$temp = Join-Path $root 'TEMP~1'
 New-Item -ItemType Directory -Path $download, $temp | Out-Null
 $exe = Join-Path $download 'PixelCompare.exe'
 $probe = Join-Path $root 'WebViewVisibility.exe'
@@ -36,7 +37,7 @@ $runtime = Split-Path -Parent $gui.Path
 Write-Output "Portable GUI opened in $([math]::Round((Get-Date).Subtract($launcher.StartTime).TotalSeconds, 1)) s"
 if ($Standalone) {
     $visible = (Test-Path "$runtime/resources/app/main.cjs") -and !(Test-Path "$runtime/WebView2Loader.dll")
-    $unpacked = Join-Path $root 'standalone'
+    $unpacked = Join-Path $root 'STANDA~1'
     Copy-Item -LiteralPath $runtime -Destination $unpacked -Recurse
 } else {
     & $probe $gui.MainWindowHandle.ToInt64()

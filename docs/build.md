@@ -2,6 +2,10 @@
 
 从干净的源码目录开始，进入包含 `src/`、`scripts/`、`desktop/` 和 `assets/` 的仓库根目录。以下命令使用 Bash，脚本保留 LF 换行。Windows 可以使用已启用 Docker 集成的 WSL。版本号取自 [desktop/package.json](../desktop/package.json)。构建过程创建 `.build/` 和 `dist/`。
 
+构建时，[revision.sh](../scripts/revision.sh) 从源码仓库读取 Git HEAD 的完整哈希和提交日期（沿用提交时区），并检查 `src/`、`desktop/`、`scripts/` 和 `assets/fonts/` 下的本地改动。Docker 构建由宿主机读取，容器无需复制 `.git`。桌面打包时，[bundle.py](../scripts/bundle.py) 按目标架构向包内页面写入 Windows x64、Linux x64 或 Linux arm64，独立 HTML 始终显示 Web。若缺少 Git 或提交记录，仍可构建，About 保留版本号和平台，日期和 Commit 标为 Unavailable。
+
+要让发布包准确标明对应源码，先提交程序和版本号的改动，再从干净的源码目录构建。这样 About 会隐藏 Source 行。若打包时出现 Local changes，之后提交或发布不会自动更新已经生成的文件。
+
 ## Docker 构建
 
 需要 Bash、Docker 和运行 Linux amd64 容器的能力。执行 `docker info` 确认能连接 Docker。首次构建需要访问 Ubuntu 镜像和软件仓库、GitHub 源码归档及 NuGet。
@@ -83,10 +87,34 @@ python3 scripts/release.py checksums
 在仓库根目录执行。只需在 [desktop/package.json](../desktop/package.json) 修改一次 `version`，使用三段数字，不带 `v`。按上文的 Docker `all` 或本地构建流程生成全部七个文件。建议使用干净的构建目录，避免混入同一版本的旧文件。桌面包内部的 HTML 和可执行文件名保持固定。
 
 1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的七个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的「安装与使用」章节。README 和 Release 分别排版，共用下载链接、文件大小、桌面版下载表和 Ubuntu 安装命令。README 的版本号链接到完整发布说明。校验清单可从 Release 附件下载。仅需生成校验清单时使用 `checksums`。
-2. 运行 `python3 scripts/release.py check` 检查下载表和清单是否匹配本地文件。完成[回归测试](#运行测试)，检查版本和 README 差异，将源码和文档提交并推送到 `main`。不要提交 `dist/`。
+   `prepare` 在新版文件齐全并生成校验清单后，自动删除本地 `dist/` 中可识别的旧版 EXE、DEB、HTML 和历史 Linux ZIP。需归档的旧包请提前移出该目录。单独构建、`checksums` 和 `check` 不清理旧包。
+2. 运行 `python3 scripts/release.py check` 检查下载表和清单是否匹配本地文件。执行[自动化回归](#运行测试)，并完成[逐包功能验收](#逐包功能验收)。全部通过后，检查版本和 README 差异，将源码和文档提交并推送到 `main`。不要提交 `dist/` 或本地测试记录。
 3. 仅在正式发布新版本时，使用已获仓库写权限的 [GitHub CLI](https://cli.github.com/) 登录 GitHub.com，运行 `python3 scripts/release.py publish`。该命令再次检查本地文件，要求工作区干净、当前提交与 GitHub 上的 `main` 一致且版本标签尚不存在。
 
 [发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，上传七个交付文件和清单。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
+
+### 逐包功能验收
+
+每次发布都要用 `dist/` 中准备上传的文件，逐个验证[产品需求与验收](requirements.md)中的全部适用功能。以下清单用于防止遗漏基本操作。新增功能时同步补充清单和回归用例。
+
+| 成品 | 启动与安装检查 |
+| --- | --- |
+| Windows x64 轻量版、Standalone 两个 EXE | 每次先退出上一实例，保留默认临时目录，分别双击启动。验证轻量版使用 WebView2，Standalone 在没有可用 WebView2 时也能离线运行。检查退出后临时目录清理 |
+| Linux x64、ARM64 各自的轻量版和 Standalone 共四个 DEB | 在对应架构上逐包[安装并启动](#ubuntu-安装兼容性)，验证各目标 Ubuntu LTS 的依赖解析或离线安装。在真实桌面使用默认沙箱，从应用菜单启动并操作 |
+| 单文件 HTML | 同一文件分别断网双击打开和通过 HTTP 静态托管打开，两种方式各跑一遍功能清单 |
+
+每个成品从空白会话开始，使用独立测试配置和样图副本。先检查 Home 可见且可操作，再依次验证下列功能。
+
+- [ ] **左右选图**。点击 Start new session，分别点击 Open Left Image 和 Open Right Image，通过真实文件选择器依次打开 [msaa-none.png](../assets/test/msaa-none.png) 和 [msaa.png](../assets/test/msaa.png)。第一张应立即显示，第二张加载后核对两侧文件信息、三窗格和 Compare Info。未翻转、容差为 0 时应有 6,937 个差异像素（1.6936%）。
+- [ ] **其他输入与错误处理**。逐侧测试文件夹按钮、`Ctrl+O`、单图及双图拖放、粘贴、替换和取消。覆盖 PNG、JPEG、BMP、损坏和超限文件，失败后原比较仍可用。
+- [ ] **比较与视图**。按[可复核的用例](requirements.md#可复核的用例)检查 Tol、Range、Blend、容差、灰度、混合权重、透明像素和不同尺寸。检查 Swap、水平及垂直翻转、三图联动缩放和平移、1:1、Fit 和分隔线。
+- [ ] **取色与输出**。放大后在三图分别锁定像素，检查红框对齐、RGBA、Hex、差值、键盘移动和解锁。实际粘贴核对复制的数值、统计、左右原图和差异图。用 Save Diff 保存并重新打开 PNG，确认无标记且源图未被改写。
+- [ ] **会话与更新**。验证新建、切换、排序、关闭标签，搜索、重开、删除和清空历史。测试 Auto Reload 开关、覆盖文件、切换标签及退出重启。桌面检查按路径恢复和单侧缺图，网页检查来源隔离、重新选图和浏览器不支持监测时的降级行为。
+- [ ] **界面与窗口**。逐项操作工具栏、快捷键、Help 和 Licenses，检查窄窗口及不同显示缩放。在 Home 和比较页打开 Help 右侧的 About，核对立方体图标、版本号、目标平台、源码提交日期、完整哈希和 Copy info 的复制内容。桌面检查移动、调整大小、最小化、最大化、还原及正常退出，确认还原后仍可操作。
+
+可用界面自动化执行真实操作。只检查窗口句柄、模拟选图返回值、预置历史、运行解包副本或检查文件架构，都不能替代成品验收。仿真和容器结果单独标明，不能代替目标平台真机验证。
+
+按文件名和 SHA-256 在本地记录测试环境、各项结果和未覆盖原因。仅产品明确不提供的功能可标为不适用，并核对相应的降级行为。**任一适用项失败、未测或受阻，暂停发布。** 修复后对所有变更的成品重新完整验收，发布前核对待上传文件与通过验收的校验值一致。记录、日志和截图仅存放在已由 Git 排除的 `.local-tests/` 中。
 
 ## 运行测试
 
@@ -126,7 +154,9 @@ node tests/performance.cjs
 
 Windows 需要 PowerShell 7 和上述 Playwright 包。轻量版还需要 WebView2。独立版测试将 WebView2 环境变量指向空路径，再从便携包复制实际展开的应用，运行 Electron 自动化测试。先关闭正在使用的 Pixel Compare。便携包测试用 Windows 自带的 .NET Framework 4.x 编译[可见性检查](../tests/WebViewVisibility.cs)，确认主窗口中有可见且覆盖客户区的子窗口，并检查正常退出和临时目录清理。其余测试在独立配置下为测试进程启用临时回环调试端口，连接实际的 WebView2 页面。
 
-另外直接打开 `dist/` 中的 EXE，确认 Home 实际绘制。点击 Start new session，检查三窗格，最小化再还原后仍能操作。只检查主窗口句柄或网页元素会漏掉 WebView2 隐藏造成的白屏。
+Standalone 测试在带 `~` 的目录下运行，覆盖 Windows 短路径中 `~` 和 `%7E` 表示同一文件的情况。自动化测试替代系统选图对话框的返回值，分别点击左右选图按钮，检查两侧画布、文件路径和比较状态。
+
+发布前另按[逐包功能验收](#逐包功能验收)检查最终 EXE 和已安装的 DEB，尤其要使用真实系统对话框分别打开左右图片。
 
 ```powershell
 pwsh -NoProfile -File tests/portable.ps1
@@ -148,7 +178,9 @@ bash tests/ubuntu.sh dist/pixel-compare_*_amd64.deb
 bash tests/ubuntu.sh dist/pixel-compare-standalone_*_amd64.deb
 ```
 
-[安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。轻量版用 APT 安装同一份 DEB，再用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)检查四边和四角拖拽调整窗口大小、自绘标题栏按钮、重开图片对、锁定取色、系统剪贴板、Swap 和退出重启。测试用 PyGObject 读取虚拟桌面像素，检查普通窗口的顶部圆角、底部直角和最大化后的矩形轮廓。独立版测试先准备图形桌面基础库，再断开容器网络，使用 dpkg 安装 DEB，检查 WebKitGTK 缺席、沙箱助手权限、读图、锁定、交换、重启恢复和最大化。Docker 默认限制嵌套用户命名空间，因此仅在临时容器的回归进程关闭 WebKit 内层沙箱和硬件合成或 Electron 沙箱。发布版仍开启沙箱。发布前需在真实桌面验证默认沙箱、硬件显示、Wayland 及系统拖放。
+[安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。两种版本都用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)从空白会话开始，分别通过左右按钮打开系统文件选择器，加载样图，检查锁定取色、剪贴板、Swap、重启恢复和最大化。
+
+轻量版用 APT 安装同一份 DEB，另测四边和四角拖拽、自绘标题栏按钮，并用 PyGObject 读取虚拟桌面像素，检查普通窗口的顶部圆角、底部直角和最大化后的矩形轮廓。独立版测试先准备图形桌面基础库，再断开容器网络，使用 dpkg 安装 DEB，检查 WebKitGTK 缺席和沙箱助手权限。Docker 默认限制嵌套用户命名空间，因此仅在临时容器的回归进程关闭 WebKit 内层沙箱和硬件合成或 Electron 沙箱。发布版仍开启沙箱。发布前需在真实桌面验证默认沙箱、硬件显示、Wayland 及系统拖放。
 
 ### 性能验证
 

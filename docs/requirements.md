@@ -36,7 +36,7 @@ Standalone 版随包提供 Electron 和 Chromium，无需安装 WebView2 或 Web
 
 ### Home 与历史
 
-- 启动进入 Home。顶部只显示 Home、New Session、Help。左侧会话树提供搜索、最近记录、删除和 Clear History。右侧只显示一个新建会话按钮，上方为加号，下方为 Start new session。
+- 启动进入 Home。顶部只显示 Home、New Session、Help、About。左侧会话树提供搜索、最近记录、删除和 Clear History。右侧只显示一个新建会话按钮，上方为加号，下方为 Start new session。
 - 各比较标签独立保留图片、参数和视图。支持拖动排序、中键关闭、快捷键切换。单个比较时可隐藏标签栏。关闭时不提示保存。
 - 两侧图片就绪后自动记录，最近保留 50 组。桌面按绝对路径区分不同目录的同名图片，网页用文件标识区分。Swap 更新同一记录。存储不可用时给出提示并退回内存。
 - 保存左右来源、模式、容差、灰度开关、混合权重、翻转、缩放或 Fit、观察中心、分隔线位置和锁定坐标。忽略旧记录中的偏移。**不持久化原图、差异图、剪贴板内容、文件句柄或计算缓存。**
@@ -100,10 +100,14 @@ Standalone 版窗口边框和圆角由 Electron 和系统窗口管理器决定�
 
 | 行 | 从左到右的分组 |
 | --- | --- |
-| 第一排 | Home ｜ New Session、Close Session ｜ Copy Left、Copy Right、Copy Diff、Save Diff ｜ Help |
+| 第一排 | Home ｜ New Session、Close Session ｜ Copy Left、Copy Right、Copy Diff、Save Diff ｜ Help、About |
 | 第二排 | Tol、Range、Blend ｜ Compare Info ｜ Swap、Auto Reload ｜ Zoom In、Zoom Out、1:1、Fit、Flip H、Flip V |
 
 Help 用两列表格对齐按键或鼠标动作与功能，底部提供 Licenses 入口。无下拉菜单、Sessions 按钮、历史图片箭头、顶栏 Open 或 Copy Pixel。
+
+在 Home 或比较页点击 Help 右侧的 About，可离线查看版本信息。弹窗顶部显示像素立方体、Pixel Compare、版本号和平台。轻量版与 Standalone 版均按打包目标显示 Windows x64、Linux x64 或 Linux arm64。浏览器版始终显示 Web。下方显示更新日期（Updated）与完整提交哈希（Commit）。点击 Copy info 复制版本信息，按 Esc 或点击 OK 关闭弹窗，保留当前比较和锁定位置。
+
+更新日期取自构建所用 Git 提交的日期。仅在构建时源码有未提交改动的情况下显示 Source 行，值为 Local changes。干净构建隐藏此行。没有提交信息时，日期和 Commit 显示 Unavailable。
 
 固定三窗格。上方左右原图，下方差异图。下方左栏独立布局，从上到下为 Zoom、当前模式参数和 Pixel Details。差异图放大不能遮挡左栏。原图与差异图之间只有细分隔线，无中间信息栏或底部状态栏。拖动分隔线调整比例，双击恢复等分。
 

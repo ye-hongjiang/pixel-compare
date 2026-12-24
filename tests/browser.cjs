@@ -25,7 +25,26 @@ async function page(browser,url,offline=false){
  assert.equal(await p.innerText('#launch'),'Start new session')
  assert.ok(await p.getByRole('button',{name:'Start new session',exact:true}).locator('svg[aria-hidden="true"]').isVisible())
  assert.equal(await p.locator('#launch img').count(),0)
- assert.deepEqual(await p.locator('#nav button').allTextContents(),['Home','New Session','Help'])
+ assert.deepEqual(await p.locator('#nav button').allTextContents(),['Home','New Session','Help','About'])
+ await p.getByRole('button',{name:'About Pixel Compare'}).click()
+ const about=p.getByRole('dialog',{name:'About Pixel Compare'})
+ const {version}=require('../desktop/package.json')
+ assert.equal(await about.locator('h3').innerText(),'Pixel Compare')
+ assert.equal(await about.locator('p').textContent(),'Version '+version+'  ·  Web')
+ assert.ok(await about.locator('canvas').isVisible())
+ const [updated,commit,source]=await about.locator('dd').allTextContents()
+ if(commit==='Unavailable')assert.equal(updated,'Unavailable')
+ else{
+  assert.match(commit,/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+  assert.match(updated,/^\d{4}-\d{2}-\d{2}$/)
+ }
+ const summary=['Pixel Compare','Version: '+version,'Platform: Web','Updated: '+updated,'Commit: '+commit]
+ if(source){
+  assert.equal(source,'Local changes')
+  summary.push('Source: '+source)
+ }
+ await about.getByRole('button',{name:'Copy info'}).click()
+ assert.equal(await p.evaluate(()=>window.clip),summary.join('\n'))
  await p.click('#Help')
  await p.getByRole('button',{name:'Licenses',exact:true}).click()
  assert.match(await p.innerText('#box'),/Third-party licenses[\s\S]+Cascadia Mono[\s\S]+Emscripten/)
@@ -77,11 +96,18 @@ async function brandIcons(browser){
   },new Uint8Array(header))
   assert.deepEqual(edges,[stroke,stroke,stroke],size+'px title bar icon')
   const sessions=await checkGlyphs(p,'.entry button:first-child')
+  await p.click('#About')
+  const logo=await p.locator('#box canvas').evaluate(c=>{
+   const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+   return [c.width,c.height,data.some((v,i)=>i%4===3&&v===255)]
+  })
+  assert.deepEqual(logo,[72*size/16,72*size/16,true])
+  await p.click('#box button.primary')
   await p.click('#NewCompare')
   const tools=await checkGlyphs(p,'#nav button,#bar button,.fileSide button,#controls button:visible')
   await p.click('#Blend')
   const toggle=await checkGlyphs(p,'#toggle')
-  assert.equal(new Set([...sessions,...tools,...toggle]).size,25,size+'px distinct action icons')
+  assert.equal(new Set([...sessions,...tools,...toggle]).size,26,size+'px distinct action icons')
   await p.close()
  }
 }
@@ -170,7 +196,7 @@ async function dragTolerance(p){
 async function modes(p){
  await p.click('#NewCompare')
  assert.deepEqual(await p.locator('#nav button').allTextContents(),
-  ['Home','New Session','Close Session','Copy Left','Copy Right','Copy Diff','Save Diff','Help'])
+  ['Home','New Session','Close Session','Copy Left','Copy Right','Copy Diff','Save Diff','Help','About'])
  await pair(p,assets)
  const report=await info(p)
  assert.match(report,/409,600[\s\S]+402,663[\s\S]+6,937[\s\S]+1\.6936%/)
@@ -178,6 +204,9 @@ async function modes(p){
  await p.locator('#left canvas').click()
  await point(p,'left','#12C4D4FF')
  await checkPixelFont(p)
+ await p.click('#Help + #About')
+ await p.keyboard.press('Escape')
+ assert.equal(await p.isVisible('#box'),false)
  assert.equal(await p.locator('.pixelMark:visible').count(),3)
  const [x,y]=JSON.parse((await p.innerText('#coords')).replace('(','[').replace(')',']'))
  await p.keyboard.press('Shift+ArrowRight')

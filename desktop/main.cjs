@@ -1,20 +1,25 @@
 'use strict'
 const {app,BrowserWindow,ipcMain,session,dialog,clipboard,nativeImage}=require('electron')
 const path=require('node:path')
-const {pathToFileURL}=require('node:url')
+const {fileURLToPath}=require('node:url')
 const fs=require('node:fs')
 const io=fs.promises
 
 const entry=path.join(__dirname,'PixelCompare.html')
-const url=pathToFileURL(entry).href
 const linux=process.platform==='linux'
 const historyFile=path.join(app.getPath('userData'),'sessions.json')
 const known=new Set()
 const watchers=new Map()
 let win
 function trusted(event){
-  return win&&!win.isDestroyed()&&event.sender===win.webContents&&
-    event.senderFrame===win.webContents.mainFrame&&event.senderFrame.url===url
+  if(!win||win.isDestroyed()||event.sender!==win.webContents)return false
+  const frame=event.senderFrame
+  if(!frame||frame!==win.webContents.mainFrame)return false
+  // Chromium and Node can serialize the same Windows short path as ~ or %7E.
+  try{
+    const url=new URL(frame.url)
+    return url.protocol==='file:'&&!url.host&&!url.search&&!url.hash&&fileURLToPath(url)===entry
+  }catch{return false}
 }
 function local(file){
   return typeof file==='string'&&path.isAbsolute(file)&&!file.includes('\0')

@@ -120,7 +120,7 @@ def build(target, inputs, output):
     with TemporaryDirectory(dir=CACHE) as tmp:
         stage = Path(tmp)
         shutil.copytree('/usr/include/nlohmann', stage/'nlohmann')
-        files = dict(inputs.files)
+        files = inputs.native_files(target)
         files['json-license.txt'] = Path('/usr/share/doc/nlohmann-json3-dev/copyright').read_bytes()
         files['pixel-compare.png'] = inputs.icons[-1]
         extra = windows(stage,inputs) if win else linux(stage,target)

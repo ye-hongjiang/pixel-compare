@@ -9,6 +9,7 @@ DIST = ROOT / "dist"
 PREFIX = "PixelCompare/"
 APP = PREFIX
 MAX_DOWNLOAD = 30_000_000
+PLATFORMS = {'win32-x64': 'Windows x64', 'linux-x64': 'Linux x64', 'linux-arm64': 'Linux arm64'}
 
 
 def artifact_names(version):
@@ -29,25 +30,31 @@ def artifact_names(version):
 class BundleInputs:
     """Capture one build's files once, including the exact version used for packaging."""
     def __init__(self, root=ROOT):
-        self.files = {name: (root / 'desktop' / name).read_bytes()
-                      for name in ('package.json', 'bridge.js')}
-        self.version = json.loads(self.files['package.json'])['version']
+        self.package = (root / 'desktop/package.json').read_bytes()
+        self.version = json.loads(self.package)['version']
         self.names = artifact_names(self.version)
-        self.files['PixelCompare.html'] = (root / 'dist' / self.names['web']).read_bytes()
-        # Only desktop packages contain the native bridge and a locked-down policy.
-        page = self.files['PixelCompare.html']
+        page = (root / 'dist' / self.names['web']).read_bytes()
+        bridge = (root / 'desktop/bridge.js').read_bytes()
         start = page.rindex(b'<script>') + len(b'<script>')
         end = page.rindex(b'</script>')
+        self.standalone_page = page
+        self.native_page = (page[:start] + bridge + b'\nrunDesktop(()=>{\n'
+                            + page[start:end] + b'\n})\n' + page[end:])
+        self.icons = [(root / 'src/brand' / f'mark-{size}.png').read_bytes()
+                      for size in (16, 20, 24, 32, 40, 48, 64, 128, 256)]
+
+    def desktop_page(self, target, *, standalone=False):
+        # Cross builds must describe the packaged executable, not the build host.
+        page = self.standalone_page if standalone else self.native_page
+        platform = f'<meta name="pixel-compare-platform" content="{PLATFORMS[target]}">'.encode()
         policy = (b'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
                   b'script-src \'unsafe-inline\' \'unsafe-eval\' blob:; worker-src blob:; '
                   b'style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; '
                   b'base-uri \'none\'; form-action \'none\'">')
-        self.standalone_page = page.replace(b'<title>', policy+b'<title>', 1)
-        page = (page[:start] + self.files.pop('bridge.js') + b'\nrunDesktop(()=>{\n'
-                + page[start:end] + b'\n})\n' + page[end:])
-        self.files['PixelCompare.html'] = page.replace(b'<title>', policy+b'<title>', 1)
-        self.icons = [(root / 'src/brand' / f'mark-{size}.png').read_bytes()
-                      for size in (16, 20, 24, 32, 40, 48, 64, 128, 256)]
+        return page.replace(b'<title>', policy + platform + b'<title>', 1)
+
+    def native_files(self, target):
+        return {'package.json': self.package, 'PixelCompare.html': self.desktop_page(target)}
 
     def verify(self, archive: ZipFile, target: str):
         names = archive.namelist()
@@ -61,14 +68,15 @@ class BundleInputs:
         self.verify_files(files, target, mode)
 
     def verify_files(self, files, target, mode):
-        expected_files = set(self.files) | {'pixel-compare.png','json-license.txt'}
+        inputs = self.native_files(target)
+        expected_files = set(inputs) | {'pixel-compare.png','json-license.txt'}
         if target=='win32-x64':
             expected_files.update({'PixelCompare.exe','app.ico','WebView2Loader.dll','WebView2-LICENSE.txt'})
         else:
             expected_files.add('pixel-compare')
         if set(files) != expected_files:
             raise ValueError('Unexpected native package contents')
-        for name, expected in self.files.items():
+        for name, expected in inputs.items():
             if files[name] != expected:
                 raise ValueError(f'Stale {name} in {target}. Rebuild the desktop bundle.')
 

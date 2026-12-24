@@ -22,6 +22,7 @@ const glyphs = {
     SaveDiff: '<path fill="#679bd3" d="M1.5 1.5h10l3 3v10h-13z"/>' +
         '<path fill="#fff" d="M4.5 1.5h6v4h-6zm-1 13v-6h9v6"/><path d="M8.5 2v2M6 11h4"/>',
     Help: badge + '<path d="M5.7 6a2.35 2.1 0 1 1 3.6 1.7Q8 8.4 8 9.3M8 12v.1" stroke="#fff" stroke-width="1.65"/>',
+    About: badge + '<path d="M8 4.2v5.1M8 12v.1" stroke="#fff" stroke-width="1.65"/>',
     Tol: tile + '<circle cx="10" cy="10" r="4.7" fill="#ff474f"/>' +
         '<rect x="8.5" y="8.5" width="3" height="3" stroke="#fff"/>',
     Range: tile + '<path fill="#87d45d" d="M5.5 14.5v-5h3v-2h3v-2h3v9z"/>' +

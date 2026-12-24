@@ -37,6 +37,8 @@ class ReleaseTests(unittest.TestCase):
             (self.dist / f'PixelCompare-1.2.4-linux-{cpu}.zip').write_bytes(b'old')
         version, hashes = prepare(self.root, 'prepare')
         self.assertEqual(version, '1.2.4')
+        for name in artifact_names('1.2.3').values():
+            self.assertFalse((self.dist / name).exists())
         self.assertEqual(set(hashes), {
             'PixelCompare-1.2.4-windows-x64-standalone.exe',
             'pixel-compare-standalone_1.2.4_amd64.deb', 'pixel-compare-standalone_1.2.4_arm64.deb',
@@ -59,6 +61,29 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn('zip', text.lower())
         self.assertNotIn('.zip', manifest)
         self.assertEqual(prepare(self.root, 'check'), (version, hashes))
+
+    def test_cleanup_requires_successful_prepare_and_only_removes_known_older_files(self):
+        self.build('1.2.10')
+        old_zip = self.dist / 'PixelCompare-1.2.9-linux-arm64.zip'
+        old_zip.write_bytes(b'old')
+        keep = ['PixelCompare-1.2.11.html', 'PixelCompare-1.2.3-backup.exe', 'notes.txt']
+        for name in keep:
+            (self.dist / name).write_bytes(b'keep')
+        folder = self.dist / 'PixelCompare-1.2.1.html'
+        folder.mkdir()
+        (self.dist / 'PixelCompare-1.2.10.html').unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            prepare(self.root, 'prepare')
+        self.assertTrue(old_zip.exists())
+        self.build('1.2.10')
+        prepare(self.root, 'prepare')
+        self.assertFalse(old_zip.exists())
+        self.assertTrue(folder.is_dir())
+        for name in keep:
+            self.assertEqual((self.dist / name).read_bytes(), b'keep')
+        old_zip.write_bytes(b'old')
+        prepare(self.root, 'check')
+        self.assertTrue(old_zip.exists())
 
     def test_desktop_limit_is_strict_and_decimal(self):
         for path in self.dist.iterdir():

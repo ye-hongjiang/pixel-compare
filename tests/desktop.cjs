@@ -39,8 +39,22 @@ async function launch(){
  },exe)
  assert.deepEqual(rejected,['rejected','rejected','rejected'])
 }
-async function openPair(){
+async function openPair(separate=false){
  if(standalone){
+  if(separate){
+   for(const [side,file] of [['left',left],['right',right]]){
+    await app.evaluate(({dialog},file)=>{
+     dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]})
+    },file)
+    await p.click('#'+side+' .empty button')
+    await p.waitForSelector('#'+side+' canvas, #notice:not([hidden])')
+    assert.ok(await p.isVisible('#'+side+' canvas'),side+': '+await p.textContent('#notice'))
+   }
+   await p.waitForSelector('#Info:enabled')
+   assert.equal(await p.getAttribute('#path1','title'),right)
+   console.log('Open Left Image and Open Right Image loaded both files')
+   return
+  }
   await app.evaluate(({dialog},filePaths)=>{
    dialog.showOpenDialog=async()=>({canceled:false,filePaths})
   },[left,right])
@@ -67,9 +81,15 @@ async function run(){
  }))
  try{
   await launch()
+  await p.click('#Help + #About')
+  assert.equal(await p.innerText('#box h3'),'Pixel Compare')
+  assert.ok(await p.isVisible('#box canvas'))
+  const platform=process.platform==='win32'?'Windows x64':'Linux '+process.arch
+  assert.equal(await p.textContent('#box p'),'Version '+require('../desktop/package.json').version+'  ·  '+platform)
+  await p.click('#box button.primary')
 
   await p.click('#new')
-  await openPair()
+  await openPair(true)
   await p.waitForSelector('#Info:enabled')
   if(process.platform==='linux')assert.equal(await p.innerText('#windowTitle'),'图像 1.png ↔ right.png')
   assert.equal(await p.getAttribute('#path0','title'),left)
