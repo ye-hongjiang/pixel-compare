@@ -38,4 +38,14 @@
 | 分发包 | 构建 HTML 后运行 `python3 -B tests/bundles.py` 和 `python3 -B tests/release.py`。Windows 运行 `tests/portable.ps1` 和 `tests/portable.ps1 -Standalone` 验证独立启动和临时目录清理。Linux 运行 `bash tests/ubuntu.sh <DEB路径>` 验证安装和图形界面 |
 | 性能 | `node tests/performance.cjs`。说明设备、输入、预热、采样和计时边界 |
 
-发布版本只修改 `desktop/package.json` 中的 `version`。按[发布流程](docs/build.md#发布到-github)生成校验清单和 README 下载表。报告实际测试平台、结果和未覆盖项。打包或架构检查不能代替真机运行验证。
+报告实际测试平台、结果和未覆盖项。打包或架构检查不能代替真机运行验证。
+
+## 发布规范
+
+每次发布，README 前部下载区与 GitHub Release 正文共用[发布脚本](scripts/release.py)的 `guide()` 模板。保持中文精简说明，以 `## v{version}` 开头，按以下顺序使用三级标题。
+
+- **1. 单文件 HTML**　说明下载后可用浏览器离线打开，单独列出下载链接和大小。
+- **2. 桌面应用（GUI）**　简述 Standalone 内置 Electron，轻量版使用系统运行时。下载表按 Windows x64、Linux x64（amd64）、Linux ARM64 排列，分 Standalone 和轻量版两列，每个链接标注格式和实际大小。Windows 提供 EXE，Linux 仅提供 DEB。
+- **轻量版依赖与安装**　给出 Windows x64 的 WebView2 Runtime 官方下载入口和安装步骤。Linux 只写 Ubuntu，先说明如何用 APT 安装对应架构的 DEB，再按 Ubuntu 版本列出预装 WebKitGTK 的命令。
+
+版本号只在 `desktop/package.json` 的 `version` 中修改。按[发布流程](docs/build.md#发布到-github)运行 `python3 scripts/release.py prepare`，自动生成下载链接、文件大小、安装命令和校验清单。仅 README 下载区末尾另附发布说明和 SHA-256 清单链接。发布前运行 `python3 scripts/release.py check`，发布后核对两处说明和七个下载链接。调整格式时修改共享模板和[发布测试](tests/release.py)，不要单独手改任一页面。
