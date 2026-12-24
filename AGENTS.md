@@ -1,0 +1,41 @@
+# Pixel Compare 协作约定
+
+先读[产品需求与验收](docs/requirements.md)和[会话术语](GLOSSARY.md)。用户操作见[项目首页](README.md)，开发环境与命令见[构建指南](docs/build.md)，源码结构和资源许可见[架构与依赖](docs/architecture.md)。
+
+文档用中文，界面文案和代码标识符用英文。涉及使用方式、数据存放或可见范围的变更，先确认需求。功能变化同步更新需求、使用说明和测试。区分产品目标、实现限制和实际测量，文档示例从干净的源码目录开始，使用仓库相对路径或环境变量。不要提交个人路径、机器标识、会话数据或本地执行日志。
+
+## 开源仓库与本地测试
+
+- 提交的内容应面向开源用户和贡献者。测试代码、环境搭建说明和复现步骤应能在干净的源码目录中使用，不依赖个人机器配置。
+- 本地测试环境配置、专用脚本和测试记录（含截图、日志、实测数据）仅保存在本机。需要归档时放入仓库根目录的 `.local-tests/`，不得提交、推送到远端仓库或打入发布包。
+- 首次归档前，在当前仓库的 `.git/info/exclude` 中加入 `/.local-tests/`。提交前检查暂存内容，确认没有夹带本机资料。
+
+## 代码与交付
+
+- 发布目标限定为 Windows x64、Linux x64、Linux ARM64 和独立 HTML。桌面 GUI 为主，HTML 支持双击离线打开或静态托管。只做图片比较与会话管理，无 CLI、后台接口、遥测、外部 CDN 或用户数据上传。
+- `src/app.ts`、`src/index.html`、`src/viewport.ts` 负责共享界面和 Canvas 2D 视图。`src/history.ts` 管理会话，`src/watch.ts` 管理自动更新。`desktop/` 提供 WebView2 和 WebKitGTK 宿主，`src/desktop.ts` 对接桌面接口。
+- `src/worker.ts` 调度 `src/core/` 的 C++20 WebAssembly 引擎。图片库静态链接，标量与 SIMD128 按能力选择，结果必须逐字节一致。自有计算不依赖 GPU 或跨源隔离。优先处理当前模式，不发布过期任务结果。
+- 工具链不限 Ubuntu 发行版。更新依赖时记录版本、来源、校验值、许可和可复现的构建步骤。保留 HTML 内嵌 Cascadia Mono 和 OFL。功能图标在 `src/icons.ts` 中自行绘制，不从第三方软件提取资源。更新图标时同步检查 README 示意图。
+
+## 修改时保持的行为
+
+- 图片宽、高各不超过 3840。按左上角对齐，忽略旧会话偏移。严格比较非预乘 RGBA，保留透明像素的 RGB。分母取两图并集。显示、棋盘格和红框均不得改写取色、统计或导出结果。不得写回源图或改动原始测试图片。
+- 打开标签的原图、差值、灰度、统计和各模式最近结果常驻内存。后台不持续绘制。预算不足时保留已有内容，拒绝新输入。
+- 遵守[比较窗口与交互](docs/requirements.md#比较窗口与交互)。保持两排直接操作的图标、固定三窗格、独立左栏和稳定的 Pixel Details。拖动只平移。原图选择与焦点分开处理，点击差异图不能改变翻转目标。保留左右粘贴、锁定取色和数值复制。
+- 遵守[文件与会话](docs/requirements.md#文件与会话)。桌面按路径重读当前文件，仅向页面开放用户选取、拖入或历史授权的路径，保持只读、上下文隔离和沙箱。网页按浏览器配置和来源隔离，无法持久化时退回内存。两端均不存图片快照。Auto Reload 只跟踪可见会话的授权文件，不支持时置灰。
+- 以确认的产品规则处理与 BC4 的差异。记录实际对照结果与尚未验证的项目，不能把近似映射当作已验证的逐像素一致性。
+
+## 构建与检查
+
+按[构建文档](docs/build.md)准备环境，先构建 HTML，再按需构建 Windows 便携 EXE 和 Linux ZIP。Windows 的中间 ZIP 仅用于测试。生成 DEB 需要两个 Linux ZIP。桌面发布文件每个小于 30,000,000 字节。保持 Ubuntu 20.04 的 glibc 2.31 兼容上限，验证各 LTS 的自动依赖解析和实际启动。修改源文件后重新构建对应产物，不直接编辑 `dist/`。
+
+| 修改范围 | 验证重点 |
+| --- | --- |
+| 引擎或图片格式 | `node tests/smoke.cjs`、`node tests/browser.cjs`。复核[样图统计和透明像素用例](docs/requirements.md#可复核的用例)、尺寸边界、标量与 SIMD、PNG 回读 |
+| 界面或会话 | `node tests/browser.cjs`、`node tests/sessions.cjs`。检查离线与 HTTP、存储隔离、清空与恢复、多标签 Swap、工具栏、三图联动、锁定、拖动容差和字体 |
+| 文件监测 | `node tests/reload.cjs`、`node tests/sessions.cjs`。检查文件覆盖、写入中断、切换标签、解码期间关闭开关和浏览器降级 |
+| 桌面应用 | `node tests/desktop.cjs <可执行文件路径>`。检查退出重启、覆盖后按路径恢复、单侧缺图与文件权限边界 |
+| 分发包 | 构建 HTML 后运行 `python3 -B tests/bundles.py` 和 `python3 -B tests/release.py`。Windows 运行 `tests/portable.ps1` 验证独立启动和临时目录清理。Linux 运行 `bash tests/ubuntu.sh <DEB路径>` 验证安装和图形界面 |
+| 性能 | `node tests/performance.cjs`。说明设备、输入、预热、采样和计时边界 |
+
+发布版本只修改 `desktop/package.json` 中的 `version`。按[发布流程](docs/build.md#发布到-github)生成校验清单和 README 下载表。报告实际测试平台、结果和未覆盖项。打包或架构检查不能代替真机运行验证。

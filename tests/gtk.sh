@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Run only in a disposable Xvfb display with the repository fixtures in test/.
+set -euo pipefail
+export LANG=C.UTF-8 XDG_CONFIG_HOME="$(mktemp -d)"
+profile="$XDG_CONFIG_HOME/Pixel Compare"
+mkdir -p "$profile"
+cp test/msaa-none.png "$XDG_CONFIG_HOME/left.png"
+cp test/msaa.png "$XDG_CONFIG_HOME/right.png"
+printf '{"recent":[{"refs":[{"name":"left.png","path":"%s/left.png"},{"name":"right.png","path":"%s/right.png"}]}],"saved":[]}' \
+  "$XDG_CONFIG_HOME" "$XDG_CONFIG_HOME" >"$profile/sessions.json"
+openbox >/tmp/openbox.log 2>&1 &
+# Wait for the window manager to advertise the desktop before mapping the first window.
+timeout 10 bash -c 'until xdotool get_desktop >/dev/null 2>&1; do sleep 0.1; done'
+app=/opt/pixel-compare/pixel-compare
+launch() {
+  "$app" &
+  pid=$!
+  # On a cold start the window can take several seconds to appear.
+  win=$(timeout 30 xdotool search --sync --onlyvisible --limit 1 --name '^Pixel Compare$') ||
+    { echo 'Timed out waiting for the Pixel Compare window' >&2; exit 1; }
+  sleep 3
+  xdotool windowactivate --sync "$win"
+}
+click() { xdotool mousemove --window "$win" "$1" "$2" click 1 sleep 0.3; }
+double_click_title() {
+  xdotool mousemove --window "$win" 700 20 sleep 0.1 click --repeat 2 --delay 100 1 sleep 0.5
+}
+window_size() { xdotool getwindowgeometry "$win" | awk '/Geometry:/ {print $2}'; }
+window_position() { xdotool getwindowgeometry "$win" | awk '/Position:/ {print $2}'; }
+drag_border() {
+  local edge=$1 delta=$2 w h x y dx=0 dy=0 expected actual
+  IFS=x read -r w h <<<"$(window_size)"
+  x=$((w/2))
+  y=$((h/2))
+  case "$edge" in
+    *E) x=$((w-2)); dx=$delta; w=$((w+delta));;
+    *W) x=2; dx=$((-delta)); w=$((w+delta));;
+  esac
+  case "$edge" in
+    N*) y=2; dy=$((-delta)); h=$((h+delta));;
+    S*) y=$((h-2)); dy=$delta; h=$((h+delta));;
+  esac
+  expected=${3:-${w}x$h}
+  xdotool mousemove --window "$win" "$x" "$y" sleep 0.1 mousedown 1 sleep 0.2 \
+    mousemove_relative -- "$dx" "$dy" sleep 0.2 mouseup 1
+  for _ in {1..20}; do
+    actual=$(window_size)
+    if [[ $actual == "$expected" ]]; then return 0; fi
+    sleep 0.1
+  done
+  echo "Drag $edge by $delta expected $expected, got $actual" >&2
+  return 1
+}
+close() {
+  click 1417 16
+  timeout 6 tail --pid="$pid" -f /dev/null
+  wait "$pid"
+}
+launch
+click 97 208
+sleep 2
+click 412 410
+xdotool key ctrl+c sleep 0.3
+timeout 4 xclip -selection clipboard -o | grep 'Left: RGBA'
+xdotool key ctrl+3 sleep 0.4 key ctrl+u sleep 0.6
+close
+python3 - "$profile/sessions.json" <<'PY'
+import json,sys
+entry, = json.load(open(sys.argv[1]))['recent']
+assert entry['mode']=='Blend' and entry['pin'] is not None,entry
+assert entry['refs'][0]['path'].endswith('/right.png'),entry
+PY
+launch
+click 97 208
+sleep 2
+xdotool key ctrl+c sleep 0.3
+timeout 4 xclip -selection clipboard -o | grep 'Right: RGBA'
+normal_size=$(window_size)
+click 1370 16
+[[ $(window_size) == 1680x1100 ]]
+drag_border E -40 1680x1100
+click 1610 16
+[[ $(window_size) == "$normal_size" ]]
+# After restoring, shrink from each edge and grow back from each corner.
+for edge in E W S N; do drag_border "$edge" -40; done
+for edge in NW NE SW SE; do drag_border "$edge" 20; done
+[[ $(window_size) == "$normal_size" ]]
+position=$(window_position)
+xdotool mousemove --window "$win" 700 20 sleep 0.1 mousedown 1 sleep 0.1 \
+  mousemove_relative 20 10 sleep 0.2 mousemove_relative 20 10 sleep 0.2 mouseup 1 sleep 0.3
+[[ $(window_position) != "$position" && $(window_size) == "$normal_size" ]]
+double_click_title
+[[ $(window_size) == 1680x1100 ]]
+double_click_title
+[[ $(window_size) == "$normal_size" ]]
+close
+echo 'GTK restored a locked comparison after Swap and resized from all edges and corners.'

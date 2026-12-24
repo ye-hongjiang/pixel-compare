@@ -1,0 +1,97 @@
+"""Offline checks for versioned artifacts, links, and the publication gate."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from release import END, START, SUMS, artifact_names, prepare, publish
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.dist = self.root / 'dist'
+        self.dist.mkdir()
+        (self.root / 'desktop').mkdir()
+        self.readme = self.root / 'README.md'
+        self.readme.write_text(f'# Title\n{START}\n{END}\nBody\n', encoding='utf8')
+        self.build('1.2.3')
+
+    def build(self, version):
+        (self.root / 'desktop/package.json').write_text(json.dumps({'version': version}))
+        for name in artifact_names(version).values():
+            (self.dist / name).write_bytes(name.encode())
+
+    def test_bump_replaces_only_downloads_and_excludes_old_artifacts(self):
+        prepare(self.root, 'prepare')
+        self.build('1.2.4')
+        version, hashes = prepare(self.root, 'prepare')
+        self.assertEqual(version, '1.2.4')
+        self.assertEqual(set(hashes), {
+            'PixelCompare-1.2.4.html', 'PixelCompare-1.2.4-windows-x64.exe',
+            'PixelCompare-1.2.4-linux-x64.zip', 'PixelCompare-1.2.4-linux-arm64.zip',
+            'pixel-compare_1.2.4_amd64.deb', 'pixel-compare_1.2.4_arm64.deb', SUMS})
+        text = self.readme.read_text(encoding='utf8')
+        self.assertTrue(text.startswith('# Title\n') and text.endswith('\nBody\n'))
+        self.assertNotIn('1.2.3', text)
+        for name in hashes:
+            self.assertIn('/releases/download/v1.2.4/' + name + ')', text)
+        self.assertEqual(len((self.dist / SUMS).read_text().splitlines()), 6)
+        self.assertEqual(prepare(self.root, 'check'), (version, hashes))
+
+    def test_desktop_limit_is_strict_and_decimal(self):
+        for path in self.dist.iterdir():
+            if path.suffix not in {'.exe', '.zip', '.deb'}:
+                continue
+            with self.subTest(path=path), path.open('r+b') as handle:
+                handle.truncate(30_000_000)
+                with self.assertRaisesRegex(ValueError, '30 MB'):
+                    prepare(self.root, 'checksums')
+                handle.truncate(1)
+
+    def test_missing_modified_and_stale_inputs(self):
+        prepare(self.root, 'checksums')
+        with self.assertRaisesRegex(ValueError, 'README'):
+            prepare(self.root, 'check')
+        prepare(self.root, 'prepare')
+        html = self.dist / 'PixelCompare-1.2.3.html'
+        html.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'SHA256SUMS'):
+            prepare(self.root, 'check')
+        html.unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            prepare(self.root, 'prepare')
+
+    def test_publish_only_after_verifying_the_draft(self):
+        version, hashes = prepare(self.root, 'prepare')
+        release = dict(tag_name='v1.2.3', draft=True, target_commitish='head', assets=[
+            dict(name=name, state='uploaded', digest='sha256:' + value)
+            for name, value in hashes.items()])
+        for valid in (False, True):
+            expected = release if valid else dict(release, assets=release['assets'][:-1])
+            outputs = ['head', '', '{"commit":{"sha":"head"}}', '[]', '{"id":42}', '',
+                       json.dumps(expected), json.dumps(dict(release, draft=False, html_url='test'))]
+            with patch('release.subprocess.check_output', side_effect=outputs) as run:
+                if valid:
+                    publish(version, hashes)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Remote release'):
+                        publish(version, hashes)
+                calls = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(any('PATCH' in cmd for cmd in calls), valid)
+                self.assertEqual({Path(p).name for p in calls[5][-7:]}, set(hashes))
+
+    def test_existing_tag_is_never_overwritten(self):
+        with patch('release.subprocess.check_output', side_effect=[
+                'head', '', '{"commit":{"sha":"head"}}', '[{"ref":"refs/tags/v1.2.3"}]']):
+            with self.assertRaisesRegex(ValueError, 'already exists'):
+                publish('1.2.3', {})
+
+
+if __name__ == '__main__':
+    unittest.main()

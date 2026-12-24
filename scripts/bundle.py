@@ -1,0 +1,86 @@
+"""The inputs and checks shared by the portable and Debian packages."""
+import json
+from pathlib import Path
+import re
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"
+PREFIX = "PixelCompare/"
+APP = PREFIX
+MAX_DOWNLOAD = 30_000_000
+
+
+def artifact_names(version):
+    if not re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', version):
+        raise ValueError('Expected a numeric major.minor.patch version')
+    base = f'PixelCompare-{version}'
+    return {
+        'web': f'{base}.html',
+        'win32-x64': f'{base}-windows-x64.exe',
+        'linux-x64': f'{base}-linux-x64.zip',
+        'linux-arm64': f'{base}-linux-arm64.zip',
+        'deb-amd64': f'pixel-compare_{version}_amd64.deb',
+        'deb-arm64': f'pixel-compare_{version}_arm64.deb',
+    }
+
+
+class BundleInputs:
+    """Capture one build's files once, including the exact version used for packaging."""
+    def __init__(self, root=ROOT):
+        self.files = {name: (root / 'desktop' / name).read_bytes()
+                      for name in ('package.json', 'bridge.js')}
+        self.version = json.loads(self.files['package.json'])['version']
+        self.names = artifact_names(self.version)
+        self.files['PixelCompare.html'] = (root / 'dist' / self.names['web']).read_bytes()
+        # Only desktop packages contain the native bridge and a locked-down policy.
+        page = self.files['PixelCompare.html']
+        start = page.rindex(b'<script>') + len(b'<script>')
+        end = page.rindex(b'</script>')
+        policy = (b'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+                  b'script-src \'unsafe-inline\' \'unsafe-eval\' blob:; worker-src blob:; '
+                  b'style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; '
+                  b'base-uri \'none\'; form-action \'none\'">')
+        page = (page[:start] + self.files.pop('bridge.js') + b'\nrunDesktop(()=>{\n'
+                + page[start:end] + b'\n})\n' + page[end:])
+        self.files['PixelCompare.html'] = page.replace(b'<title>', policy+b'<title>', 1)
+        self.icons = [(root / 'src/brand' / f'mark-{size}.png').read_bytes()
+                      for size in (16, 20, 24, 32, 40, 48, 64, 128, 256)]
+
+    def verify(self, archive: ZipFile, target: str):
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError('Duplicate archive entries')
+        expected_files = set(self.files) | {'pixel-compare.png','json-license.txt'}
+        if target=='win32-x64':
+            expected_files.update({'PixelCompare.exe','app.ico','WebView2Loader.dll','WebView2-LICENSE.txt'})
+        else:
+            expected_files.add('pixel-compare')
+        if set(names) != {PREFIX+n for n in expected_files}:
+            raise ValueError('Unexpected native package contents')
+        for name, expected in self.files.items():
+            if archive.read(APP + name) != expected:
+                raise ValueError(f'Stale {name} in {target}. Rebuild the desktop bundle.')
+
+        windows = target == 'win32-x64'
+        if archive.read(PREFIX + 'pixel-compare.png') != self.icons[-1]:
+            raise ValueError('Application icon mismatch')
+        executable = PREFIX + ('PixelCompare.exe' if windows else 'pixel-compare')
+        exe = archive.getinfo(executable)
+        with archive.open(exe) as binary:
+            header = binary.read(4096)
+        if windows:
+            offset = int.from_bytes(header[60:64], 'little')
+            if header[:2] != b'MZ' or header[offset:offset+4] != b'PE\0\0':
+                raise ValueError('Invalid Windows executable')
+            machine = int.from_bytes(header[offset+4:offset+6], 'little')
+            expected_cpu = 0x8664
+        else:
+            if not (exe.external_attr >> 16 & 0o111):
+                raise ValueError('Linux executable lost its execute bit')
+            if header[:6] != b'\x7fELF\x02\x01':
+                raise ValueError('Invalid Linux executable')
+            machine = int.from_bytes(header[18:20], 'little')
+            expected_cpu = {'linux-x64': 62, 'linux-arm64': 183}[target]
+        if machine != expected_cpu:
+            raise ValueError(f'Unexpected CPU type for {target}')
