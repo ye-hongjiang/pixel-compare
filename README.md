@@ -23,17 +23,17 @@
 <!-- downloads:start -->
 ## 安装与使用
 
-当前版本 [v0.1.5](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v0.1.5)
+当前版本 [v0.1.6](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v0.1.6)
 
-**浏览器版**　[下载单文件 HTML · 1.65 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/PixelCompare-0.1.5.html)，用浏览器打开即可离线使用。
+**浏览器版**　[下载单文件 HTML · 1.65 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/PixelCompare-0.1.6.html)，用浏览器打开即可离线使用。
 
 **桌面版**　Standalone 内置 Electron，无需另装 WebView2 或 WebKitGTK。轻量版使用系统运行时，下载包更小。
 
 | 平台 | Standalone · 自带运行时 | 轻量版 · 使用系统运行时 |
 | --- | --- | --- |
-| Windows x64 | [独立 EXE · 158.86 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/PixelCompare-0.1.5-windows-x64-standalone.exe) | [轻量 EXE · 1.36 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/PixelCompare-0.1.5-windows-x64.exe) |
-| Linux x64 (amd64) | [独立 DEB · 103.83 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare-standalone_0.1.5_amd64.deb) | [轻量 DEB · 0.57 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare_0.1.5_amd64.deb) |
-| Linux ARM64 | [独立 DEB · 98.44 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare-standalone_0.1.5_arm64.deb) | [轻量 DEB · 0.57 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare_0.1.5_arm64.deb) |
+| Windows x64 | [独立 EXE · 158.86 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/PixelCompare-0.1.6-windows-x64-standalone.exe) | [轻量 EXE · 1.36 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/PixelCompare-0.1.6-windows-x64.exe) |
+| Linux x64 (amd64) | [独立 DEB · 103.83 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/pixel-compare-standalone_0.1.6_amd64.deb) | [轻量 DEB · 0.57 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/pixel-compare_0.1.6_amd64.deb) |
+| Linux ARM64 | [独立 DEB · 98.45 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/pixel-compare-standalone_0.1.6_arm64.deb) | [轻量 DEB · 0.57 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.6/pixel-compare_0.1.6_arm64.deb) |
 
 **Windows**　双击 EXE 即可运行。若轻量版缺少 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，请下载并安装 **Evergreen Standalone Installer** 的 **x64** 版本。
 
@@ -41,7 +41,7 @@
 
 ```bash
 sudo apt update
-sudo apt install ./pixel-compare_0.1.5_$(dpkg --print-architecture).deb
+sudo apt install ./pixel-compare_0.1.6_$(dpkg --print-architecture).deb
 ```
 <!-- downloads:end -->
 
