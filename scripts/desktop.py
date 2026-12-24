@@ -10,6 +10,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import shutil
 
+from deb import package
 from bundle import DIST, MAX_DOWNLOAD, PREFIX, ROOT, BundleInputs
 
 CACHE = ROOT / ".build" / "desktop"
@@ -112,10 +113,9 @@ def linux(stage, target):
     return []
 
 
-def build(target, inputs):
+def build(target, inputs, output):
     CACHE.mkdir(exist_ok=True, parents=True)
     win = target == 'win32-x64'
-    filename = CACHE/'PixelCompare-windows-x64.zip' if win else DIST/inputs.names[target]
     exe = 'PixelCompare.exe' if win else 'pixel-compare'
     with TemporaryDirectory(dir=CACHE) as tmp:
         stage = Path(tmp)
@@ -126,6 +126,12 @@ def build(target, inputs):
         extra = windows(stage,inputs) if win else linux(stage,target)
         for name in [exe,*extra]:
             files[name] = (stage/name).read_bytes()
+        if not win:
+            deb = package(inputs, files, target, output)
+            check_size(deb)
+            print(digest(deb), deb.name, flush=True)
+            return
+        filename = CACHE/'PixelCompare-windows-x64.zip'
         temp = stage/'bundle.zip'
         with ZipFile(temp,'w') as out:
             for name,data in files.items():
@@ -139,10 +145,7 @@ def build(target, inputs):
                 raise ValueError('Invalid archive')
         check_size(temp)
         temp.replace(filename)
-    if win:
-        portable(filename,inputs)
-    else:
-        print(digest(filename),filename.name,flush=True)
+    portable(filename,inputs)
 
 
 if __name__ == '__main__':
@@ -153,4 +156,10 @@ if __name__ == '__main__':
     for target in targets:
         if target not in TARGETS:
             parser.error(f'Invalid target {target}')
-        build(target,inputs)
+    # Publish Linux packages only after all requested architectures passed validation.
+    with TemporaryDirectory(dir=DIST) as tmp:
+        output = Path(tmp)
+        for target in targets:
+            build(target, inputs, output)
+        for deb in output.glob('*.deb'):
+            deb.replace(DIST / deb.name)

@@ -57,7 +57,6 @@ if [[ "$target" == linux-* || "$target" == all ]]; then
     fi
     if [[ "$target" == all ]]; then
         docker exec "$id" python3 -B scripts/desktop.py linux-x64 linux-arm64
-        docker exec "$id" python3 -B scripts/deb.py
         docker exec "$id" tar -C dist -cf - . | docker exec -i "$web" tar -C dist -xf -
         docker exec "$web" python3 -B scripts/release.py checksums
         docker cp "$web":/src/dist/SHA256SUMS dist/

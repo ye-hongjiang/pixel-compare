@@ -27,7 +27,7 @@
 
 ## 构建与检查
 
-按[构建文档](docs/build.md)准备环境，先构建 HTML，再按需构建 Windows 便携 EXE 和 Linux ZIP。Windows 的中间 ZIP 仅用于测试。生成 DEB 需要两个 Linux ZIP。轻量版桌面文件每个小于 30,000,000 字节。Standalone 版自带 Chromium，提供 Windows 单 EXE 和两个 Linux DEB，需验证无系统 WebView 的离线使用。保持 Ubuntu 20.04 的 glibc 2.31 兼容上限，验证各 LTS 的自动依赖解析和实际启动。修改源文件后重新构建对应产物，不直接编辑 `dist/`。
+按[构建文档](docs/build.md)准备环境，先构建 HTML，再按需构建 Windows 便携 EXE 和 Linux DEB。Linux 仅发布 DEB，可按架构独立构建。Windows 的中间 ZIP 仅用于测试。轻量版桌面文件每个小于 30,000,000 字节。Standalone 版自带 Chromium，提供 Windows 单 EXE 和两个 Linux DEB，需验证无系统 WebView 的离线使用。保持 Ubuntu 20.04 的 glibc 2.31 兼容上限，验证各 LTS 的自动依赖解析和实际启动。修改源文件后重新构建对应产物，不直接编辑 `dist/`。
 
 | 修改范围 | 验证重点 |
 | --- | --- |

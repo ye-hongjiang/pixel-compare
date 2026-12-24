@@ -30,25 +30,30 @@ class ReleaseTests(unittest.TestCase):
     def test_bump_replaces_only_downloads_and_excludes_old_artifacts(self):
         prepare(self.root, 'prepare')
         self.build('1.2.4')
+        # Leftovers from earlier packaging must never reach a release.
+        for cpu in ('x64', 'arm64'):
+            (self.dist / f'PixelCompare-1.2.4-linux-{cpu}.zip').write_bytes(b'old')
         version, hashes = prepare(self.root, 'prepare')
         self.assertEqual(version, '1.2.4')
         self.assertEqual(set(hashes), {
             'PixelCompare-1.2.4-windows-x64-standalone.exe',
             'pixel-compare-standalone_1.2.4_amd64.deb', 'pixel-compare-standalone_1.2.4_arm64.deb',
             'PixelCompare-1.2.4.html', 'PixelCompare-1.2.4-windows-x64.exe',
-            'PixelCompare-1.2.4-linux-x64.zip', 'PixelCompare-1.2.4-linux-arm64.zip',
             'pixel-compare_1.2.4_amd64.deb', 'pixel-compare_1.2.4_arm64.deb', SUMS})
         text = self.readme.read_text(encoding='utf8')
         self.assertTrue(text.startswith('# Title\n') and text.endswith('\nBody\n'))
         self.assertNotIn('1.2.3', text)
         for name in hashes:
             self.assertIn('/releases/download/v1.2.4/' + name + ')', text)
-        self.assertEqual(len((self.dist / SUMS).read_text().splitlines()), 9)
+        manifest = (self.dist / SUMS).read_text()
+        self.assertEqual(len(manifest.splitlines()), 7)
+        self.assertNotIn('zip', text.lower())
+        self.assertNotIn('.zip', manifest)
         self.assertEqual(prepare(self.root, 'check'), (version, hashes))
 
     def test_desktop_limit_is_strict_and_decimal(self):
         for path in self.dist.iterdir():
-            if path.suffix not in {'.exe', '.zip', '.deb'}:
+            if path.suffix not in {'.exe', '.deb'}:
                 continue
             with self.subTest(path=path), path.open('r+b') as handle:
                 handle.truncate(30_000_000)
@@ -91,6 +96,7 @@ class ReleaseTests(unittest.TestCase):
                 calls = [call.args[0] for call in run.call_args_list]
                 notes = next(a for a in calls[4] if a.startswith('body='))[5:]
                 self.assertIn(notes, self.readme.read_text(encoding='utf8'))
+                self.assertNotIn('zip', notes.lower())
                 for item in ('Standalone', 'Electron', 'Chromium', 'Node.js', 'V8', 'WebView2', 'WebKitGTK', 'libwebkit2gtk-4.1-0',
                              'libwebkit2gtk-4.0-37', 'sudo dpkg -i', 'sudo apt install'):
                     self.assertIn(item, notes)

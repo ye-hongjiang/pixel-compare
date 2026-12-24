@@ -21,8 +21,6 @@ def artifact_names(version):
         'standalone-arm64': f'pixel-compare-standalone_{version}_arm64.deb',
         'web': f'{base}.html',
         'win32-x64': f'{base}-windows-x64.exe',
-        'linux-x64': f'{base}-linux-x64.zip',
-        'linux-arm64': f'{base}-linux-arm64.zip',
         'deb-amd64': f'pixel-compare_{version}_amd64.deb',
         'deb-arm64': f'pixel-compare_{version}_arm64.deb',
     }
@@ -55,25 +53,30 @@ class BundleInputs:
         names = archive.namelist()
         if len(names) != len(set(names)):
             raise ValueError('Duplicate archive entries')
+        if any(not name.startswith(PREFIX) for name in names):
+            raise ValueError('Unexpected native package contents')
+        files = {name[len(PREFIX):]: archive.read(name) for name in names}
+        exe = PREFIX + ('PixelCompare.exe' if target == 'win32-x64' else 'pixel-compare')
+        mode = archive.getinfo(exe).external_attr >> 16 if exe in names else 0
+        self.verify_files(files, target, mode)
+
+    def verify_files(self, files, target, mode):
         expected_files = set(self.files) | {'pixel-compare.png','json-license.txt'}
         if target=='win32-x64':
             expected_files.update({'PixelCompare.exe','app.ico','WebView2Loader.dll','WebView2-LICENSE.txt'})
         else:
             expected_files.add('pixel-compare')
-        if set(names) != {PREFIX+n for n in expected_files}:
+        if set(files) != expected_files:
             raise ValueError('Unexpected native package contents')
         for name, expected in self.files.items():
-            if archive.read(APP + name) != expected:
+            if files[name] != expected:
                 raise ValueError(f'Stale {name} in {target}. Rebuild the desktop bundle.')
 
         windows = target == 'win32-x64'
-        if archive.read(PREFIX + 'pixel-compare.png') != self.icons[-1]:
+        if files['pixel-compare.png'] != self.icons[-1]:
             raise ValueError('Application icon mismatch')
-        executable = PREFIX + ('PixelCompare.exe' if windows else 'pixel-compare')
-        exe = archive.getinfo(executable)
-        with archive.open(exe) as binary:
-            header = binary.read(4096)
-        check_cpu(header, target, exe.external_attr >> 16)
+        executable = 'PixelCompare.exe' if windows else 'pixel-compare'
+        check_cpu(files[executable][:4096], target, mode)
 
 
 def check_cpu(header, target, mode):

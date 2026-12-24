@@ -3,12 +3,15 @@ from io import BytesIO
 from pathlib import Path
 import struct
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from bundle import APP, PREFIX, BundleInputs
 from desktop import windows_icon
+from deb import package
 
 
 class BundleTests(unittest.TestCase):
@@ -36,6 +39,28 @@ class BundleTests(unittest.TestCase):
 
     def test_matching_inputs(self):
         self.verify()
+
+    def test_linux_targets_emit_only_the_requested_deb(self):
+        for cpu, arch, machine in [('x64', 'amd64', 62), ('arm64', 'arm64', 183)]:
+            with self.subTest(cpu=cpu), tempfile.TemporaryDirectory() as tmp:
+                header = bytearray(64)
+                header[:6] = b'\x7fELF\x02\x01'
+                header[18:20] = machine.to_bytes(2, 'little')
+                files = dict(self.inputs.files)
+                files['pixel-compare'] = header
+                files['pixel-compare.png'] = self.inputs.icons[-1]
+                files['json-license.txt'] = b'license'
+
+                def pack(base, version, architecture, path, libs):
+                    self.assertEqual(architecture, arch)
+                    app = base / 'opt/pixel-compare'
+                    self.assertEqual({p.name: p.read_bytes() for p in app.iterdir()}, files)
+                    path.write_bytes(b'deb')
+
+                with patch('deb.build_package', side_effect=pack):
+                    output = package(self.inputs, files, 'linux-' + cpu, Path(tmp))
+                self.assertEqual(output.name, f'pixel-compare_{self.inputs.version}_{arch}.deb')
+                self.assertEqual(list(Path(tmp).iterdir()), [output])
 
     def test_application_icons(self):
         sizes = []

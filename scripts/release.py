@@ -22,9 +22,6 @@ def guide(version, root):
         size = (root / 'dist' / files[key]).stat().st_size / 1_000_000
         return f'[{label} · {size:.2f} MB]({url}/{files[key]})'
 
-    def linux(cpu, arch):
-        return link('下载 DEB', 'deb-' + arch) + ' · ' + link('下载 ZIP', 'linux-' + cpu)
-
     return f"""## 选择下载版本 · v{version}
 
 **不想另装浏览器组件，选 Standalone。** 两版使用同一个图片比较引擎，在同一系统账户下共用最近会话。请先退出正在运行的版本再切换。
@@ -42,8 +39,8 @@ def guide(version, root):
 | 平台 | Standalone · 自带运行时 | 轻量版 · 使用系统运行时 |
 | --- | --- | --- |
 | Windows x64 | {link('独立 EXE', 'standalone-win32-x64')} | {link('轻量 EXE', 'win32-x64')} |
-| Linux x64 (amd64) | {link('独立 DEB', 'standalone-amd64')} | {linux('x64', 'amd64')} |
-| Linux ARM64 | {link('独立 DEB', 'standalone-arm64')} | {linux('arm64', 'arm64')} |
+| Linux x64 (amd64) | {link('独立 DEB', 'standalone-amd64')} | {link('轻量 DEB', 'deb-amd64')} |
+| Linux ARM64 | {link('独立 DEB', 'standalone-arm64')} | {link('轻量 DEB', 'deb-arm64')} |
 
 {link('下载单文件 HTML', 'web')}，用已有浏览器离线打开或静态托管。所有下载文件均可用 [SHA-256 清单]({url}/{SUMS}) 核对。
 
@@ -64,14 +61,14 @@ sudo dpkg -i ./pixel-compare-standalone_{version}_$(dpkg --print-architecture).d
 
 **Windows x64 需要 WebView2 Runtime**。已安装时直接双击轻量 EXE。如果缺少组件，请打开[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)，在 **Evergreen Standalone Installer** 下选择 **x64**，下载并运行安装程序，再打开轻量 EXE。
 
-**Ubuntu 需要 GTK 3 和 WebKitGTK**。推荐下载轻量 DEB，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
+**Ubuntu 需要 GTK 3 和 WebKitGTK**。下载轻量 DEB 后，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
 
 ```bash
 sudo apt update
 sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
 ```
 
-使用轻量 ZIP 时，先运行 `sudo apt update`，再按系统版本执行下表中的一条命令。完整解压后运行 `PixelCompare/pixel-compare`。
+若要预先安装 WebKitGTK，先运行 `sudo apt update`，再按 Ubuntu 版本执行下表中的一条命令。
 
 | Ubuntu 版本 | 安装 WebKitGTK |
 | --- | --- |

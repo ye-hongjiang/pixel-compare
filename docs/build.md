@@ -10,15 +10,15 @@
 bash scripts/package.sh all
 ```
 
-[构建脚本](../scripts/package.sh)先在 Ubuntu 24.04 编译 HTML，打包含 Electron 的 Standalone 版，再用 MinGW-w64 和 NSIS 生成轻量版 Windows EXE。在 Ubuntu 20.04 编译两个轻量版 Linux 架构的程序以保持 glibc 兼容性，再从 ZIP 生成 DEB。结束时清理临时容器。构建步骤不会安装桌面应用、签名、修改 README 或上传产物。
+[构建脚本](../scripts/package.sh)先在 Ubuntu 24.04 编译 HTML，打包含 Electron 的 Standalone 版，再用 MinGW-w64 和 NSIS 生成轻量版 Windows EXE。在 Ubuntu 20.04 编译两个轻量版 Linux 架构的程序以保持 glibc 兼容性，直接打包为 DEB。结束时清理临时容器。构建步骤不会安装桌面应用、签名、修改 README 或上传产物。
 
 | 目标 | 生成文件 |
 | --- | --- |
 | `web` | 独立 HTML |
 | `win32-x64` | HTML、单文件 EXE 和仅供测试的 `.build/desktop/PixelCompare-windows-x64.zip` |
-| `linux-x64` 或 `linux-arm64` | HTML 和对应架构的 ZIP |
+| `linux-x64` 或 `linux-arm64` | HTML 和对应架构的轻量版 DEB |
 | `standalone` | HTML、Windows 独立 EXE、Linux x64 与 ARM64 独立 DEB |
-| `all` | 以上全部文件、两个轻量版 DEB 和 `dist/SHA256SUMS` |
+| `all` | 以上全部发布文件和 `dist/SHA256SUMS` |
 
 只构建一个目标时，将上面命令中的 `all` 换成相应目标名。构建器按文件名读取可选的预置归档。下载源和 SHA-256 见 [deps.sh](../scripts/deps.sh) 和 [desktop.py](../scripts/desktop.py)。APT 会更新工具链，复核时记录实际安装版本。
 
@@ -54,40 +54,39 @@ sudo apt-get install -y --no-install-recommends nsis g++-mingw-w64-x86-64-posix 
 python3 -B scripts/desktop.py win32-x64
 ```
 
-在 Ubuntu 20.04 amd64 环境中使用同一份源码和刚生成的 `dist/PixelCompare-<版本>.html`。以下命令安装头文件和交叉编译器，并在独立的 APT 目录下载 ARM64 链接库。仅需原生 x64 ZIP 时，可跳过交叉编译器和 `arm-libs.sh`，只执行 `python3 -B scripts/desktop.py linux-x64`。
+在 Ubuntu 20.04 amd64 环境中使用同一份源码和刚生成的 `dist/PixelCompare-<版本>.html`。以下命令安装头文件和交叉编译器，并在独立的 APT 目录下载 ARM64 链接库。仅需原生 x64 DEB 时，可跳过交叉编译器和 `arm-libs.sh`，只执行 `python3 -B scripts/desktop.py linux-x64`。
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends g++ g++-aarch64-linux-gnu libwebkit2gtk-4.0-dev nlohmann-json3-dev pkg-config python3
 bash scripts/arm-libs.sh
 python3 -B scripts/desktop.py linux-x64 linux-arm64
-python3 -B scripts/deb.py
 ```
 
-DEB 生成前检查两个 ZIP 的文件集合、共享页面、版本、架构、执行权限和图标。用 `readelf` 核对 glibc 符号上限。轻量版每个 EXE、ZIP 和 DEB 必须小于 30,000,000 字节，构建和发布检查均会拒绝超限文件。
+每个目标按架构独立生成 DEB。打包前检查文件集合、共享页面、版本、架构、执行权限和图标。用 `readelf` 核对 glibc 符号上限。轻量版每个 EXE 和 DEB 必须小于 30,000,000 字节，构建和发布检查均会拒绝超限文件。
 
 ## 检查产物
 
 - **所有目标**。断网打开 `dist/PixelCompare-<版本>.html`。拖入 [msaa-none.png](../assets/test/msaa-none.png) 和 [msaa.png](../assets/test/msaa.png)，容差设为 0。Compare Info 应显示 409,600 个像素，其中 6,937 个不同，占 1.6936%。在 Help → Licenses 检查字体和第三方库声明。
-- **桌面目标**。在对应系统上直接运行 Windows EXE、安装 DEB 或解压 Linux ZIP 后启动。检查本地选图、自动更新和按路径恢复会话。包结构和架构校验无法覆盖目标系统的启动行为。
-- **完整打包**。所有目标构建完成后执行以下命令。Docker 的 `all` 目标已自动生成清单。下载者将九个文件和清单放在同一目录，切换到该目录执行 `sha256sum -c SHA256SUMS` 即可。
+- **桌面目标**。在对应系统上直接运行 Windows EXE 或安装 Linux DEB 后启动。检查本地选图、自动更新和按路径恢复会话。包结构和架构校验无法覆盖目标系统的启动行为。
+- **完整打包**。所有目标构建完成后执行以下命令。Docker 的 `all` 目标已自动生成清单。下载者将七个文件和清单放在同一目录，切换到该目录执行 `sha256sum -c SHA256SUMS` 即可。
 
 ```bash
 python3 scripts/release.py checksums
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-完整清单应有九行，分别对应独立 HTML、两个 Windows EXE、两个 Linux ZIP 和四个 Linux DEB。公开分发前阅读[项目许可与分发说明](../README.md#许可与分发)和[第三方资源](architecture.md#第三方资源)。
+完整清单应有七行，分别对应独立 HTML、两个 Windows EXE 和四个 Linux DEB。公开分发前阅读[项目许可与分发说明](../README.md#许可与分发)和[第三方资源](architecture.md#第三方资源)。
 
 ## 发布到 GitHub
 
-在仓库根目录执行。只需在 [desktop/package.json](../desktop/package.json) 修改一次 `version`，使用三段数字，不带 `v`。按上文的 Docker `all` 或本地构建流程生成全部九个文件。建议使用干净的构建目录，避免混入同一版本的旧文件。桌面包内部的 HTML 和可执行文件名保持固定。
+在仓库根目录执行。只需在 [desktop/package.json](../desktop/package.json) 修改一次 `version`，使用三段数字，不带 `v`。按上文的 Docker `all` 或本地构建流程生成全部七个文件。建议使用干净的构建目录，避免混入同一版本的旧文件。桌面包内部的 HTML 和可执行文件名保持固定。
 
-1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的九个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的内容。所有下载链接和清单都指向同一个版本标签。仅需生成校验清单时使用 `checksums`。
+1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的七个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的内容。所有下载链接和清单都指向同一个版本标签。仅需生成校验清单时使用 `checksums`。
 2. 运行 `python3 scripts/release.py check` 检查下载表和清单是否匹配本地文件。完成[回归测试](#运行测试)，检查版本和 README 差异，将源码和文档提交并推送到 `main`。不要提交 `dist/`。
 3. 仅在正式发布新版本时，使用已获仓库写权限的 [GitHub CLI](https://cli.github.com/) 登录 GitHub.com，运行 `python3 scripts/release.py publish`。该命令再次检查本地文件，要求工作区干净、当前提交与 GitHub 上的 `main` 一致且版本标签尚不存在。
 
-[发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，使用与 README 相同的版本选择和安装说明，上传九个交付文件和清单。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
+[发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，使用与 README 相同的版本选择和安装说明，上传七个交付文件和清单。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
 
 ## 运行测试
 
@@ -95,7 +94,7 @@ python3 scripts/release.py checksums
 
 ### 打包一致性测试
 
-生成 HTML 后，在仓库根目录运行 `python3 -B tests/bundles.py` 和 `python3 -B tests/release.py`。Windows 可将 `python3` 换成 `py -3`。[打包测试](../tests/bundles.py) 用内存中的小型 ZIP 验证桌面文件、图标和 CPU 架构。[发布测试](../tests/release.py) 在临时目录中检查版本升级、校验清单与发布条件，不访问 GitHub。正式生成 DEB 前会再次核对两个真实的 Linux ZIP。
+生成 HTML 后，在仓库根目录运行 `python3 -B tests/bundles.py` 和 `python3 -B tests/release.py`。Windows 可将 `python3` 换成 `py -3`。[打包测试](../tests/bundles.py) 验证桌面文件、图标、CPU 架构和各架构的 DEB 输出。[发布测试](../tests/release.py) 在临时目录中检查版本升级、校验清单与发布条件，不访问 GitHub。
 
 ### 浏览器测试
 
@@ -161,7 +160,6 @@ bash tests/ubuntu.sh dist/pixel-compare-standalone_*_amd64.deb
 
 - **网页**。只分发 `dist/PixelCompare-<版本>.html`。静态网站以 `text/html; charset=utf-8` 提供页面。无需后端、独立 WASM 文件或跨源隔离头。若配置 CSP，需允许内嵌脚本和样式、WebAssembly、Blob Worker 和 data URL 图片及字体。优先使用 HTTPS。不要直接托管仓库根目录。
 - **Windows x64**。独立版分发 `PixelCompare-<版本>-windows-x64-standalone.exe`，轻量版分发 `PixelCompare-<版本>-windows-x64.exe`。仅轻量版需要 WebView2，无需手动解压。运行时需要可写且允许执行程序的临时目录。
-- **Linux ZIP**。安装 WebKitGTK 后完整保留 ZIP 目录结构，启动方式见[项目首页](../README.md#选择运行方式)。
 - **Ubuntu**。在生成 DEB 的构建目录中，按需选择下列一种安装方式。安装后从应用菜单启动。
 
 ```bash
