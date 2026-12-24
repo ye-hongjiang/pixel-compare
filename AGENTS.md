@@ -1,6 +1,6 @@
 # Pixel Compare 协作约定
 
-先读[产品需求与验收](docs/requirements.md)和[会话术语](GLOSSARY.md)。用户操作见[项目首页](README.md)，开发环境与命令见[构建指南](docs/build.md)，源码结构和资源许可见[架构与依赖](docs/architecture.md)。
+先读[产品需求与验收](docs/requirements.md)和[会话术语](GLOSSARY.md)。下载与安装见[项目首页](README.md#安装与使用)，开发环境与命令见[构建指南](docs/build.md)，源码结构和资源许可见[架构与依赖](docs/architecture.md)。
 
 文档用中文，界面文案和代码标识符用英文。涉及使用方式、数据存放或可见范围的变更，先确认需求。功能变化同步更新需求、使用说明和测试。区分产品目标、实现限制和实际测量，文档示例从干净的源码目录开始，使用仓库相对路径或环境变量。不要提交个人路径、机器标识、会话数据或本地执行日志。
 
@@ -42,10 +42,14 @@
 
 ## 发布规范
 
-每次发布，README 前部下载区与 GitHub Release 正文共用[发布脚本](scripts/release.py)的 `guide()` 模板。保持中文精简说明，以 `## v{version}` 开头，按以下顺序使用三级标题。
+README 和 GitHub Release 由[发布脚本](scripts/release.py)分别排版，共用下载链接、文件大小、桌面版下载表和 Ubuntu 安装命令。
+
+README 使用固定章节「安装与使用」。版本号链接到对应 Release，依次列出浏览器版、桌面版和 Windows、Ubuntu 的简要安装说明。首页不重复 Release 全文，不写操作教程。开发文档导航放在 [docs/README.md](docs/README.md)，校验清单随 Release 附件发布，首页不列出这两项。
+
+GitHub Release 正文以 `## v{version}` 开头，按以下顺序使用三级标题。
 
 - **1. 单文件 HTML**　说明下载后可用浏览器离线打开，单独列出下载链接和大小。
 - **2. 桌面应用（GUI）**　简述 Standalone 内置 Electron，轻量版使用系统运行时。下载表按 Windows x64、Linux x64（amd64）、Linux ARM64 排列，分 Standalone 和轻量版两列，每个链接标注格式和实际大小。Windows 提供 EXE，Linux 仅提供 DEB。
 - **轻量版依赖与安装**　给出 Windows x64 的 WebView2 Runtime 官方下载入口和安装步骤。Linux 只写 Ubuntu，先说明如何用 APT 安装对应架构的 DEB，再按 Ubuntu 版本列出预装 WebKitGTK 的命令。
 
-版本号只在 `desktop/package.json` 的 `version` 中修改。按[发布流程](docs/build.md#发布到-github)运行 `python3 scripts/release.py prepare`，自动生成下载链接、文件大小、安装命令和校验清单。仅 README 下载区末尾另附发布说明和 SHA-256 清单链接。发布前运行 `python3 scripts/release.py check`，发布后核对两处说明和七个下载链接。调整格式时修改共享模板和[发布测试](tests/release.py)，不要单独手改任一页面。
+版本号只在 `desktop/package.json` 的 `version` 中修改。按[发布流程](docs/build.md#发布到-github)运行 `python3 scripts/release.py prepare`，自动更新 README 安装章节和校验清单。发布前运行 `python3 scripts/release.py check`，发布后核对两处说明和七个下载链接。调整格式时修改对应模板和[发布测试](tests/release.py)，不要手改生成内容。

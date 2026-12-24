@@ -1,6 +1,7 @@
 """Offline checks for versioned artifacts, links, and the publication gate."""
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -44,10 +45,14 @@ class ReleaseTests(unittest.TestCase):
         text = self.readme.read_text(encoding='utf8')
         self.assertTrue(text.startswith('# Title\n') and text.endswith('\nBody\n'))
         self.assertNotIn('1.2.3', text)
-        self.assertIn('## v1.2.4\n', text)
+        self.assertIn('## 安装与使用\n', text)
+        self.assertNotIn('## v1.2.4', text)
+        self.assertIn('[v1.2.4](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v1.2.4)', text)
         self.assertIn('[下载单文件 HTML · 1.23 MB]', text)
         self.assertIn('sudo apt install ./pixel-compare_1.2.4_$(dpkg --print-architecture).deb', text)
-        for name in hashes:
+        self.assertNotIn(SUMS, text)
+        self.assertNotIn('SHA-256', text)
+        for name in hashes.keys() - {SUMS}:
             self.assertIn('/releases/download/v1.2.4/' + name + ')', text)
         manifest = (self.dist / SUMS).read_text()
         self.assertEqual(len(manifest.splitlines()), 7)
@@ -100,7 +105,11 @@ class ReleaseTests(unittest.TestCase):
                 calls = [call.args[0] for call in run.call_args_list]
                 notes = next(a for a in calls[4] if a.startswith('body='))[5:]
                 readme = self.readme.read_text(encoding='utf8')
-                self.assertIn(START + '\n' + notes + '\n\n[查看发布说明]', readme)
+                self.assertNotIn(notes, readme)
+                self.assertNotIn('### 1. 单文件 HTML', readme)
+                self.assertNotIn('libwebkit2gtk-', readme)
+                links = r'\[.*? MB\]\(https://[^)]+\)'
+                self.assertEqual(re.findall(links, readme), re.findall(links, notes))
                 self.assertEqual([line for line in notes.splitlines() if line.startswith('#')], [
                     '## v1.2.3', '### 1. 单文件 HTML', '### 2. 桌面应用（GUI）', '### 轻量版依赖与安装'])
                 self.assertLess(notes.index('下载单文件 HTML'), notes.index('### 2.'))

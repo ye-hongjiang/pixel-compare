@@ -82,7 +82,7 @@ python3 scripts/release.py checksums
 
 在仓库根目录执行。只需在 [desktop/package.json](../desktop/package.json) 修改一次 `version`，使用三段数字，不带 `v`。按上文的 Docker `all` 或本地构建流程生成全部七个文件。建议使用干净的构建目录，避免混入同一版本的旧文件。桌面包内部的 HTML 和可执行文件名保持固定。
 
-1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的七个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的内容。README 和 Release 正文共用同一模板，依次显示单文件 HTML、桌面应用下载表和轻量版安装说明。版本号、链接及文件大小自动生成，README 下载区末尾另附发布说明和 SHA-256 清单链接。仅需生成校验清单时使用 `checksums`。
+1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的七个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的「安装与使用」章节。README 和 Release 分别排版，共用下载链接、文件大小、桌面版下载表和 Ubuntu 安装命令。README 的版本号链接到完整发布说明。校验清单可从 Release 附件下载。仅需生成校验清单时使用 `checksums`。
 2. 运行 `python3 scripts/release.py check` 检查下载表和清单是否匹配本地文件。完成[回归测试](#运行测试)，检查版本和 README 差异，将源码和文档提交并推送到 `main`。不要提交 `dist/`。
 3. 仅在正式发布新版本时，使用已获仓库写权限的 [GitHub CLI](https://cli.github.com/) 登录 GitHub.com，运行 `python3 scripts/release.py publish`。该命令再次检查本地文件，要求工作区干净、当前提交与 GitHub 上的 `main` 一致且版本标签尚不存在。
 
@@ -173,5 +173,5 @@ sudo apt install "./dist/pixel-compare_${version}_$(dpkg --print-architecture).d
 ## 缓存与故障排查
 
 - 可预置 `.build/sources/zlib.tar.gz`、`libpng.tar.gz`、`jpeg.tar.gz` 和 `webview2.zip`。脚本仍检查 SHA-256。
-- 若找不到系统组件，按 [README](../README.md#轻量版依赖与安装) 安装对应运行库。测试找不到 Chrome 时，设置 `CHROME_PATH` 或安装 Playwright 的匹配浏览器。
+- 若找不到系统组件，按 [README](../README.md#安装与使用) 安装对应运行库。测试找不到 Chrome 时，设置 `CHROME_PATH` 或安装 Playwright 的匹配浏览器。
 - Ubuntu 系统库由 APT 管理。交叉编译需要可访问 Ubuntu Ports 仓库。组件来源与许可见[架构与依赖](architecture.md)。

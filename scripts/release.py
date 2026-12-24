@@ -7,20 +7,38 @@ from bundle import ROOT, MAX_DOWNLOAD, artifact_names
 from desktop import digest
 
 REPO = 'ye-hongjiang/pixel-compare'
+RELEASES = f'https://github.com/{REPO}/releases'
+WEBVIEW2 = 'https://developer.microsoft.com/microsoft-edge/webview2/'
 SUMS = 'SHA256SUMS'
 START = '<!-- downloads:start -->'
 END = '<!-- downloads:end -->'
 
 
-def guide(version, root):
+def download_links(version, root):
     files = artifact_names(version)
-    base = f'https://github.com/{REPO}/releases'
-    url = f'{base}/download/v{version}'
+    url = f'{RELEASES}/download/v{version}'
 
     def link(label, key):
         size = (root / 'dist' / files[key]).stat().st_size / 1_000_000
         return f'[{label} · {size:.2f} MB]({url}/{files[key]})'
 
+    table = f"""| 平台 | Standalone · 自带运行时 | 轻量版 · 使用系统运行时 |
+| --- | --- | --- |
+| Windows x64 | {link('独立 EXE', 'standalone-win32-x64')} | {link('轻量 EXE', 'win32-x64')} |
+| Linux x64 (amd64) | {link('独立 DEB', 'standalone-amd64')} | {link('轻量 DEB', 'deb-amd64')} |
+| Linux ARM64 | {link('独立 DEB', 'standalone-arm64')} | {link('轻量 DEB', 'deb-arm64')} |"""
+    return link('下载单文件 HTML', 'web'), table
+
+
+def ubuntu_install(version):
+    return f"""```bash
+sudo apt update
+sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
+```"""
+
+
+def guide(version, root):
+    html, table = download_links(version, root)
     return f"""## v{version}
 
 Pixel Compare 提供单文件 HTML 和桌面应用两种使用方式。
@@ -29,29 +47,22 @@ Pixel Compare 提供单文件 HTML 和桌面应用两种使用方式。
 
 下载后用浏览器打开即可，支持离线使用。
 
-{link('下载单文件 HTML', 'web')}
+{html}
 
 ### 2. 桌面应用（GUI）
 
 - **Standalone 版**内置 Electron 桌面运行时，无需另装 WebView2 或 WebKitGTK。Windows 双击 EXE 即可运行，Ubuntu 安装 DEB 后即可使用。
 - **轻量版**使用 Windows 的 WebView2 或 Linux 的 WebKitGTK，下载包更小。
 
-| 平台 | Standalone · 自带运行时 | 轻量版 · 使用系统运行时 |
-| --- | --- | --- |
-| Windows x64 | {link('独立 EXE', 'standalone-win32-x64')} | {link('轻量 EXE', 'win32-x64')} |
-| Linux x64 (amd64) | {link('独立 DEB', 'standalone-amd64')} | {link('轻量 DEB', 'deb-amd64')} |
-| Linux ARM64 | {link('独立 DEB', 'standalone-arm64')} | {link('轻量 DEB', 'deb-arm64')} |
+{table}
 
 ### 轻量版依赖与安装
 
-**Windows x64 需要 WebView2 Runtime**。如果尚未安装，请前往[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)，在 **Evergreen Standalone Installer** 下选择 **x64**。安装完成后，双击轻量版 EXE 即可运行。
+**Windows x64 需要 WebView2 Runtime**。如果尚未安装，请前往[微软 WebView2 下载页]({WEBVIEW2})，在 **Evergreen Standalone Installer** 下选择 **x64**。安装完成后，双击轻量版 EXE 即可运行。
 
 **Ubuntu 需要 GTK 3 和 WebKitGTK**。下载对应架构的轻量版 DEB，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
 
-```bash
-sudo apt update
-sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
-```
+{ubuntu_install(version)}
 
 如需预先安装 WebKitGTK，先运行 `sudo apt update`，再按 Ubuntu 版本选择对应命令。
 
@@ -64,9 +75,22 @@ sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
 def downloads(text, version, root):
     if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
         raise ValueError('Expected one README downloads block')
-    base = f'https://github.com/{REPO}/releases'
-    block = (guide(version, root) + f'\n\n[查看发布说明]({base}/tag/v{version})'
-             f' · [SHA-256 清单]({base}/download/v{version}/{SUMS})')
+    html, table = download_links(version, root)
+    block = f"""## 安装与使用
+
+当前版本 [v{version}]({RELEASES}/tag/v{version})
+
+**浏览器版**　{html}，用浏览器打开即可离线使用。
+
+**桌面版**　Standalone 内置 Electron，无需另装 WebView2 或 WebKitGTK。轻量版使用系统运行时，下载包更小。
+
+{table}
+
+**Windows**　双击 EXE 即可运行。若轻量版缺少 [WebView2 Runtime]({WEBVIEW2})，请下载并安装 **Evergreen Standalone Installer** 的 **x64** 版本。
+
+**Ubuntu**　下载对应架构的 DEB。Standalone 版可直接双击安装。轻量版在下载目录执行以下命令，APT 会自动安装缺失的 GTK 3 和 WebKitGTK。
+
+{ubuntu_install(version)}"""
     return text.split(START)[0] + START + '\n' + block + '\n' + END + text.split(END)[1]
 
 
