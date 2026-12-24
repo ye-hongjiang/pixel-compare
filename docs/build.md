@@ -82,11 +82,11 @@ python3 scripts/release.py checksums
 
 在仓库根目录执行。只需在 [desktop/package.json](../desktop/package.json) 修改一次 `version`，使用三段数字，不带 `v`。按上文的 Docker `all` 或本地构建流程生成全部七个文件。建议使用干净的构建目录，避免混入同一版本的旧文件。桌面包内部的 HTML 和可执行文件名保持固定。
 
-1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的七个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的内容。所有下载链接和清单都指向同一个版本标签。仅需生成校验清单时使用 `checksums`。
+1. 在宿主机运行 `python3 scripts/release.py prepare`。脚本只处理当前版本的七个文件，重新生成 `dist/SHA256SUMS` 和 README 中两个 `downloads` 标记之间的内容。README 和 Release 正文共用同一模板，依次显示单文件 HTML、桌面应用下载表和轻量版安装说明。版本号、链接及文件大小自动生成，README 下载区末尾另附发布说明和 SHA-256 清单链接。仅需生成校验清单时使用 `checksums`。
 2. 运行 `python3 scripts/release.py check` 检查下载表和清单是否匹配本地文件。完成[回归测试](#运行测试)，检查版本和 README 差异，将源码和文档提交并推送到 `main`。不要提交 `dist/`。
 3. 仅在正式发布新版本时，使用已获仓库写权限的 [GitHub CLI](https://cli.github.com/) 登录 GitHub.com，运行 `python3 scripts/release.py publish`。该命令再次检查本地文件，要求工作区干净、当前提交与 GitHub 上的 `main` 一致且版本标签尚不存在。
 
-[发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，使用与 README 相同的版本选择和安装说明，上传七个交付文件和清单。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
+[发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，上传七个交付文件和清单。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
 
 ## 运行测试
 

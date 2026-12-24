@@ -5,7 +5,6 @@ import subprocess
 
 from bundle import ROOT, MAX_DOWNLOAD, artifact_names
 from desktop import digest
-from standalone import ELECTRON_VERSION
 
 REPO = 'ye-hongjiang/pixel-compare'
 SUMS = 'SHA256SUMS'
@@ -22,19 +21,20 @@ def guide(version, root):
         size = (root / 'dist' / files[key]).stat().st_size / 1_000_000
         return f'[{label} · {size:.2f} MB]({url}/{files[key]})'
 
-    return f"""## 选择下载版本 · v{version}
+    return f"""## v{version}
 
-**不想另装浏览器组件，选 Standalone。** 两版使用同一个图片比较引擎，在同一系统账户下共用最近会话。请先退出正在运行的版本再切换。
+Pixel Compare 提供单文件 HTML 和桌面应用两种使用方式。
 
-### 为什么 Standalone 包大这么多？
+### 1. 单文件 HTML
 
-大部分空间用来存放 **[Electron {ELECTRON_VERSION}](https://github.com/electron/electron/releases/tag/v{ELECTRON_VERSION}) 桌面运行时**。下载一次即可离线使用，无需另外安装浏览器内核。包内包括以下组件。
+下载后用浏览器打开即可，支持离线使用。
 
-- **Chromium 和 V8** 负责绘制界面、执行 JavaScript 和运行 WebAssembly 图片比较引擎。
-- **Node.js** 在桌面主进程中读取已授权的本地文件、监测图片更新和保存会话。
-- **图形库、语言资源和许可文件** 随运行时一起分发，包含软件渲染组件和多语言数据。
+{link('下载单文件 HTML', 'web')}
 
-**轻量版** 复用 Windows 的 WebView2 或 Linux 的 WebKitGTK，省去了内置运行时的体积。两版都包含相同的图片解码器和比较算法。下表为下载大小，不含轻量版可能需要补装的系统组件。
+### 2. 桌面应用（GUI）
+
+- **Standalone 版**内置 Electron 桌面运行时，无需另装 WebView2 或 WebKitGTK。Windows 双击 EXE 即可运行，Ubuntu 安装 DEB 后即可使用。
+- **轻量版**使用 Windows 的 WebView2 或 Linux 的 WebKitGTK，下载包更小。
 
 | 平台 | Standalone · 自带运行时 | 轻量版 · 使用系统运行时 |
 | --- | --- | --- |
@@ -42,33 +42,18 @@ def guide(version, root):
 | Linux x64 (amd64) | {link('独立 DEB', 'standalone-amd64')} | {link('轻量 DEB', 'deb-amd64')} |
 | Linux ARM64 | {link('独立 DEB', 'standalone-arm64')} | {link('轻量 DEB', 'deb-arm64')} |
 
-{link('下载单文件 HTML', 'web')}，用已有浏览器离线打开或静态托管。所有下载文件均可用 [SHA-256 清单]({url}/{SUMS}) 核对。
-
-### Standalone 离线运行
-
-文件名含 `standalone`。已打包 Electron 和 Chromium，无需另装 WebView2 或 WebKitGTK。更新内置浏览器需要下载新版应用。
-
-- **Windows x64**　双击独立 EXE。启动时会将运行时展开到临时目录，正常退出后自动清理。
-- **Ubuntu 桌面**　在下载目录执行下列命令，随后从应用菜单打开 **Pixel Compare Standalone**。命令按系统架构选择已下载的文件，不联网。需要标准桌面已有的 GTK 3、NSS、音频和图形基础库，精简系统或服务器可能缺少这些库。
-
-```bash
-sudo dpkg -i ./pixel-compare-standalone_{version}_$(dpkg --print-architecture).deb
-```
-
 ### 轻量版依赖与安装
 
-文件名不含 `standalone`。系统负责运行时更新，首次补装组件可能需要联网。安装完成后可离线使用。
+**Windows x64 需要 WebView2 Runtime**。如果尚未安装，请前往[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)，在 **Evergreen Standalone Installer** 下选择 **x64**。安装完成后，双击轻量版 EXE 即可运行。
 
-**Windows x64 需要 WebView2 Runtime**。已安装时直接双击轻量 EXE。如果缺少组件，请打开[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)，在 **Evergreen Standalone Installer** 下选择 **x64**，下载并运行安装程序，再打开轻量 EXE。
-
-**Ubuntu 需要 GTK 3 和 WebKitGTK**。下载轻量 DEB 后，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
+**Ubuntu 需要 GTK 3 和 WebKitGTK**。下载对应架构的轻量版 DEB，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
 
 ```bash
 sudo apt update
 sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
 ```
 
-若要预先安装 WebKitGTK，先运行 `sudo apt update`，再按 Ubuntu 版本执行下表中的一条命令。
+如需预先安装 WebKitGTK，先运行 `sudo apt update`，再按 Ubuntu 版本选择对应命令。
 
 | Ubuntu 版本 | 安装 WebKitGTK |
 | --- | --- |
@@ -79,7 +64,9 @@ sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
 def downloads(text, version, root):
     if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
         raise ValueError('Expected one README downloads block')
-    block = guide(version, root) + f'\n\n[查看发布说明](https://github.com/{REPO}/releases/tag/v{version})'
+    base = f'https://github.com/{REPO}/releases'
+    block = (guide(version, root) + f'\n\n[查看发布说明]({base}/tag/v{version})'
+             f' · [SHA-256 清单]({base}/download/v{version}/{SUMS})')
     return text.split(START)[0] + START + '\n' + block + '\n' + END + text.split(END)[1]
 
 

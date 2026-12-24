@@ -17,19 +17,20 @@
 </p>
 
 <!-- downloads:start -->
-## 选择下载版本 · v0.1.5
+## v0.1.5
 
-**不想另装浏览器组件，选 Standalone。** 两版使用同一个图片比较引擎，在同一系统账户下共用最近会话。请先退出正在运行的版本再切换。
+Pixel Compare 提供单文件 HTML 和桌面应用两种使用方式。
 
-### 为什么 Standalone 包大这么多？
+### 1. 单文件 HTML
 
-大部分空间用来存放 **[Electron 45.8.2](https://github.com/electron/electron/releases/tag/v45.8.2) 桌面运行时**。下载一次即可离线使用，无需另外安装浏览器内核。包内包括以下组件。
+下载后用浏览器打开即可，支持离线使用。
 
-- **Chromium 和 V8** 负责绘制界面、执行 JavaScript 和运行 WebAssembly 图片比较引擎。
-- **Node.js** 在桌面主进程中读取已授权的本地文件、监测图片更新和保存会话。
-- **图形库、语言资源和许可文件** 随运行时一起分发，包含软件渲染组件和多语言数据。
+[下载单文件 HTML · 1.65 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/PixelCompare-0.1.5.html)
 
-**轻量版** 复用 Windows 的 WebView2 或 Linux 的 WebKitGTK，省去了内置运行时的体积。两版都包含相同的图片解码器和比较算法。下表为下载大小，不含轻量版可能需要补装的系统组件。
+### 2. 桌面应用（GUI）
+
+- **Standalone 版**内置 Electron 桌面运行时，无需另装 WebView2 或 WebKitGTK。Windows 双击 EXE 即可运行，Ubuntu 安装 DEB 后即可使用。
+- **轻量版**使用 Windows 的 WebView2 或 Linux 的 WebKitGTK，下载包更小。
 
 | 平台 | Standalone · 自带运行时 | 轻量版 · 使用系统运行时 |
 | --- | --- | --- |
@@ -37,40 +38,25 @@
 | Linux x64 (amd64) | [独立 DEB · 103.83 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare-standalone_0.1.5_amd64.deb) | [轻量 DEB · 0.57 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare_0.1.5_amd64.deb) |
 | Linux ARM64 | [独立 DEB · 98.44 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare-standalone_0.1.5_arm64.deb) | [轻量 DEB · 0.57 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/pixel-compare_0.1.5_arm64.deb) |
 
-[下载单文件 HTML · 1.65 MB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/PixelCompare-0.1.5.html)，用已有浏览器离线打开或静态托管。所有下载文件均可用 [SHA-256 清单](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/SHA256SUMS) 核对。
-
-### Standalone 离线运行
-
-文件名含 `standalone`。已打包 Electron 和 Chromium，无需另装 WebView2 或 WebKitGTK。更新内置浏览器需要下载新版应用。
-
-- **Windows x64**　双击独立 EXE。启动时会将运行时展开到临时目录，正常退出后自动清理。
-- **Ubuntu 桌面**　在下载目录执行下列命令，随后从应用菜单打开 **Pixel Compare Standalone**。命令按系统架构选择已下载的文件，不联网。需要标准桌面已有的 GTK 3、NSS、音频和图形基础库，精简系统或服务器可能缺少这些库。
-
-```bash
-sudo dpkg -i ./pixel-compare-standalone_0.1.5_$(dpkg --print-architecture).deb
-```
-
 ### 轻量版依赖与安装
 
-文件名不含 `standalone`。系统负责运行时更新，首次补装组件可能需要联网。安装完成后可离线使用。
+**Windows x64 需要 WebView2 Runtime**。如果尚未安装，请前往[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)，在 **Evergreen Standalone Installer** 下选择 **x64**。安装完成后，双击轻量版 EXE 即可运行。
 
-**Windows x64 需要 WebView2 Runtime**。已安装时直接双击轻量 EXE。如果缺少组件，请打开[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)，在 **Evergreen Standalone Installer** 下选择 **x64**，下载并运行安装程序，再打开轻量 EXE。
-
-**Ubuntu 需要 GTK 3 和 WebKitGTK**。下载轻量 DEB 后，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
+**Ubuntu 需要 GTK 3 和 WebKitGTK**。下载对应架构的轻量版 DEB，在下载目录运行以下命令，APT 会自动安装缺失的依赖。
 
 ```bash
 sudo apt update
 sudo apt install ./pixel-compare_0.1.5_$(dpkg --print-architecture).deb
 ```
 
-若要预先安装 WebKitGTK，先运行 `sudo apt update`，再按 Ubuntu 版本执行下表中的一条命令。
+如需预先安装 WebKitGTK，先运行 `sudo apt update`，再按 Ubuntu 版本选择对应命令。
 
 | Ubuntu 版本 | 安装 WebKitGTK |
 | --- | --- |
 | 22.04、24.04、26.04 LTS | `sudo apt install libwebkit2gtk-4.1-0` |
 | 20.04 LTS | `sudo apt install libwebkit2gtk-4.0-37`，需要 2.38 或更高版本 |
 
-[查看发布说明](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v0.1.5)
+[查看发布说明](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v0.1.5) · [SHA-256 清单](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.5/SHA256SUMS)
 <!-- downloads:end -->
 
 ![Pixel Compare 三窗格对比 MSAA 样图，下方红色边缘显示抗锯齿差异](docs/images/pixel-compare.png)

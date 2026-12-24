@@ -30,6 +30,7 @@ class ReleaseTests(unittest.TestCase):
     def test_bump_replaces_only_downloads_and_excludes_old_artifacts(self):
         prepare(self.root, 'prepare')
         self.build('1.2.4')
+        (self.dist / 'PixelCompare-1.2.4.html').write_bytes(b'x' * 1_234_567)
         # Leftovers from earlier packaging must never reach a release.
         for cpu in ('x64', 'arm64'):
             (self.dist / f'PixelCompare-1.2.4-linux-{cpu}.zip').write_bytes(b'old')
@@ -43,6 +44,9 @@ class ReleaseTests(unittest.TestCase):
         text = self.readme.read_text(encoding='utf8')
         self.assertTrue(text.startswith('# Title\n') and text.endswith('\nBody\n'))
         self.assertNotIn('1.2.3', text)
+        self.assertIn('## v1.2.4\n', text)
+        self.assertIn('[下载单文件 HTML · 1.23 MB]', text)
+        self.assertIn('sudo apt install ./pixel-compare_1.2.4_$(dpkg --print-architecture).deb', text)
         for name in hashes:
             self.assertIn('/releases/download/v1.2.4/' + name + ')', text)
         manifest = (self.dist / SUMS).read_text()
@@ -95,10 +99,16 @@ class ReleaseTests(unittest.TestCase):
                         publish(version, hashes)
                 calls = [call.args[0] for call in run.call_args_list]
                 notes = next(a for a in calls[4] if a.startswith('body='))[5:]
-                self.assertIn(notes, self.readme.read_text(encoding='utf8'))
+                readme = self.readme.read_text(encoding='utf8')
+                self.assertIn(START + '\n' + notes + '\n\n[查看发布说明]', readme)
+                self.assertEqual([line for line in notes.splitlines() if line.startswith('#')], [
+                    '## v1.2.3', '### 1. 单文件 HTML', '### 2. 桌面应用（GUI）', '### 轻量版依赖与安装'])
+                self.assertLess(notes.index('下载单文件 HTML'), notes.index('### 2.'))
+                self.assertLess(notes.index('轻量 DEB'), notes.index('### 轻量版依赖与安装'))
+                self.assertEqual(notes.count('/releases/download/v1.2.3/'), 7)
                 self.assertNotIn('zip', notes.lower())
-                for item in ('Standalone', 'Electron', 'Chromium', 'Node.js', 'V8', 'WebView2', 'WebKitGTK', 'libwebkit2gtk-4.1-0',
-                             'libwebkit2gtk-4.0-37', 'sudo dpkg -i', 'sudo apt install'):
+                for item in ('Standalone', 'Electron', 'WebView2', 'Evergreen Standalone Installer',
+                             'WebKitGTK', 'libwebkit2gtk-4.1-0', 'libwebkit2gtk-4.0-37', 'sudo apt install'):
                     self.assertIn(item, notes)
                 self.assertEqual(any('PATCH' in cmd for cmd in calls), valid)
                 self.assertEqual({Path(p).name for p in calls[5][-len(hashes):]}, set(hashes))
