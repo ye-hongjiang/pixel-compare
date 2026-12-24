@@ -14,7 +14,7 @@ GLIBC_CEILING = (2, 31)
 DESKTOP_LIBS = [
     'libgtk-3-0t64 | libgtk-3-0', 'libglib2.0-0t64 | libglib2.0-0',
     'libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37 (>= 2.38)',
-    'libstdc++6 (>= 9)', 'libgcc-s1',
+    'libcairo2', 'libstdc++6 (>= 9)', 'libgcc-s1',
 ]
 
 def glibc_floor(app):

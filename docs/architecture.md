@@ -65,7 +65,11 @@
 
 ### Linux 兼容边界
 
-优先动态加载系统提供的 WebKitGTK 4.1，无此库时尝试 4.0。两者使用相同的 GTK 3 接口，各自加载匹配的 JavaScriptCore 和 libsoup。系统管理 GTK 和 WebKitGTK 的版本及安全更新。交叉编译取自 Ubuntu Ports focal 的 GLib 和 GTK 运行库仅用于链接，包名、版本、来源及 SHA-256 见 [arm-libs.sh](../scripts/arm-libs.sh)，许可见 Ubuntu 对应包的 copyright（LGPL）。
+优先动态加载系统提供的 WebKitGTK 4.1，无此库时尝试 4.0。两者使用相同的 GTK 3 接口，各自加载匹配的 JavaScriptCore 和 libsoup。系统管理 GTK 和 WebKitGTK 的版本及安全更新。
+
+GTK 使用透明窗框时，宿主用 GTK 样式设置顶部圆角和阴影轮廓，再用 Cairo 对页面顶部两角做抗锯齿裁切。X11 使用不透明窗框时，窗口区域只能按整像素保留或剔除，弧线在低分辨率下可能有细小台阶。两种方式均保留 GTK 的调整大小区域，最大化时恢复矩形。
+
+交叉编译取自 Ubuntu Ports focal 的 GLib、GTK 和 Cairo 运行库仅用于链接，包名、版本、来源及 SHA-256 见 [arm-libs.sh](../scripts/arm-libs.sh)。许可见 Ubuntu 对应包的 copyright，GLib 和 GTK 使用 LGPL，Cairo 可选 LGPL 2.1 或 MPL 1.1。
 
 打包时用 `readelf` 检查 ELF 文件引用的 GLIBC 符号。最高版本写入 `libc6` 最低依赖，超过 2.31 则拒绝生成 DEB。符号检查无法验证其他库的 ABI，需实际安装并启动。系统库依赖优先使用 t64 包名，同时保留较早发行版的名称。
 

@@ -135,7 +135,7 @@ node tests/windows-icons.cjs (Join-Path $appDir 'PixelCompare/PixelCompare.exe')
 bash tests/ubuntu.sh dist/pixel-compare_*_amd64.deb
 ```
 
-[安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。APT 安装同一份 DEB，再用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)检查四边和四角拖拽调整窗口大小、自绘标题栏按钮、重开图片对、锁定取色、系统剪贴板、Swap 和退出重启。Docker 默认限制嵌套用户命名空间，因此仅在临时容器的回归进程关闭 WebKit 内层沙箱和硬件合成。发布版仍开启沙箱。发布前需在真实桌面验证默认沙箱、硬件显示、Wayland 及系统拖放。
+[安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。APT 安装同一份 DEB，再用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)检查四边和四角拖拽调整窗口大小、自绘标题栏按钮、重开图片对、锁定取色、系统剪贴板、Swap 和退出重启。测试用 PyGObject 读取虚拟桌面像素，检查普通窗口的顶部圆角、底部直角和最大化后的矩形轮廓。Docker 默认限制嵌套用户命名空间，因此仅在临时容器的回归进程关闭 WebKit 内层沙箱和硬件合成。发布版仍开启沙箱。发布前需在真实桌面验证默认沙箱、硬件显示、Wayland 及系统拖放。
 
 ### 性能验证
 

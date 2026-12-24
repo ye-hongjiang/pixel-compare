@@ -102,6 +102,7 @@ def linux(stage, target):
         # Both targets use the little-endian LP64 GTK ABI. Link only ARM64 shared objects.
         libs += ['-L'+str(ROOT/'.build/arm/usr/lib/aarch64-linux-gnu'),'-Wl,--allow-shlib-undefined']
     libs += ['-l:lib'+name+'.so.0' for name in ('gtk-3','gdk-3','gio-2.0','gobject-2.0','glib-2.0')]
+    libs.append('-l:libcairo.so.2')
     subprocess.run([compiler,'-std=c++17','-Os','-s','-I.',*flags,ROOT/'desktop/linux.cpp',
                     *libs,'-o','pixel-compare'],cwd=stage,check=True)
     return []

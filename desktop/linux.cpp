@@ -1,3 +1,4 @@
+#include <cmath>
 #include <dlfcn.h>
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
@@ -219,6 +220,62 @@ static gboolean state(GtkWidget*,GdkEventWindowState* event,gpointer) {
     if (host.ready) host.send({"maximize",bool(event->new_window_state&GDK_WINDOW_STATE_MAXIMIZED)});
     return FALSE;
 }
+static constexpr int cornerRadius=6;
+static gboolean roundTitle(GtkWidget*,cairo_t* cr,gpointer) {
+    if (gtk_window_is_maximized(host.window)) return FALSE;
+    // Clip the painted WebView, including the close button, but leave the GTK shadow intact.
+    GtkAllocation page;
+    gtk_widget_get_allocation(GTK_WIDGET(host.web),&page);
+    for (int side : {0,1}) {
+        cairo_save(cr);
+        cairo_set_antialias(cr,CAIRO_ANTIALIAS_BEST);
+        cairo_set_operator(cr,CAIRO_OPERATOR_CLEAR);
+        cairo_translate(cr,page.x+side*page.width,page.y);
+        if (side) cairo_scale(cr,-1,1);
+        cairo_move_to(cr,0,0);
+        cairo_arc_negative(cr,cornerRadius,cornerRadius,cornerRadius,-G_PI_2,-G_PI);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+        cairo_restore(cr);
+    }
+    return FALSE;
+}
+static void shapeFrame(GtkWidget* win,GtkAllocation* area,gpointer) {
+    // Without a compositor, the X11 window itself must exclude the corner pixels.
+    if (gtk_window_is_maximized(GTK_WINDOW(win))) {
+        gtk_widget_shape_combine_region(win,nullptr);
+        return;
+    }
+    cairo_rectangle_int_t bounds{0,0,area->width,area->height};
+    auto region=cairo_region_create_rectangle(&bounds);
+    // Sample the circle at each row's pixel centers in GTK logical coordinates.
+    for (int y=0;y<cornerRadius;++y) {
+        double dy=cornerRadius-y-0.5;
+        int cut=std::lround(cornerRadius-std::sqrt(cornerRadius*cornerRadius-dy*dy));
+        if (!cut) break;
+        cairo_rectangle_int_t strip{0,y,cut,1};
+        cairo_region_subtract_rectangle(region,&strip);
+        strip.x=area->width-cut;
+        cairo_region_subtract_rectangle(region,&strip);
+    }
+    gtk_widget_shape_combine_region(win,region);
+    cairo_region_destroy(region);
+}
+static void setupCorners(GtkWidget* win) {
+    if (gtk_style_context_has_class(gtk_widget_get_style_context(win),"solid-csd")) {
+        g_signal_connect(win,"size-allocate",G_CALLBACK(shapeFrame),nullptr);
+        return;
+    }
+    auto provider=gtk_css_provider_new();
+    auto radius=std::to_string(cornerRadius)+"px";
+    auto css="window.csd, window.csd decoration {border-radius:"+radius+" "+radius+" 0 0;}"
+             "window.csd.maximized, window.csd.maximized decoration {border-radius:0;}";
+    gtk_css_provider_load_from_data(provider,css.c_str(),-1,nullptr);
+    gtk_style_context_add_provider(gtk_widget_get_style_context(win),GTK_STYLE_PROVIDER(provider),
+                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+    g_signal_connect_after(win,"draw",G_CALLBACK(roundTitle),nullptr);
+}
 static void activate(GtkApplication* app,gpointer) {
     if (host.window) {gtk_window_present(host.window);return;}
     auto dir=fs::canonical("/proc/self/exe").parent_path();
@@ -256,6 +313,7 @@ static void activate(GtkApplication* app,gpointer) {
     g_signal_connect(win,"window-state-event",G_CALLBACK(state),nullptr);
     g_signal_connect(win,"delete-event",G_CALLBACK(closing),nullptr);
     gtk_container_add(GTK_CONTAINER(win),widget);
+    setupCorners(win);
     gtk_widget_show_all(win);
     webkit_web_view_load_html_fn(host.web,html.c_str(),"about:blank");
 }

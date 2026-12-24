@@ -39,16 +39,16 @@ sudo apt install ./文件名.deb
 单文件 HTML 直接使用浏览器，无需另外安装上述桌面组件。
 
 <!-- downloads:start -->
-## 下载最新版 · v0.1.3
+## 下载最新版 · v0.1.4
 
 | 平台 | 直接下载 | 使用方式 |
 | --- | --- | --- |
-| Windows x64 | [下载 EXE](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/PixelCompare-0.1.3-windows-x64.exe) | 双击运行，无需安装 |
-| Linux x64 | [下载 DEB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/pixel-compare_0.1.3_amd64.deb) · [下载 ZIP](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/PixelCompare-0.1.3-linux-x64.zip) | Ubuntu 推荐安装 DEB，也可解压 ZIP 运行 |
-| Linux ARM64 | [下载 DEB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/pixel-compare_0.1.3_arm64.deb) · [下载 ZIP](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/PixelCompare-0.1.3-linux-arm64.zip) | Ubuntu 推荐安装 DEB，也可解压 ZIP 运行 |
-| 网页版 | [下载单文件 HTML](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/PixelCompare-0.1.3.html) | 用浏览器离线打开，或部署到静态网站 |
+| Windows x64 | [下载 EXE](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/PixelCompare-0.1.4-windows-x64.exe) | 双击运行，无需安装 |
+| Linux x64 | [下载 DEB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/pixel-compare_0.1.4_amd64.deb) · [下载 ZIP](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/PixelCompare-0.1.4-linux-x64.zip) | Ubuntu 推荐安装 DEB，也可解压 ZIP 运行 |
+| Linux ARM64 | [下载 DEB](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/pixel-compare_0.1.4_arm64.deb) · [下载 ZIP](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/PixelCompare-0.1.4-linux-arm64.zip) | Ubuntu 推荐安装 DEB，也可解压 ZIP 运行 |
+| 网页版 | [下载单文件 HTML](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/PixelCompare-0.1.4.html) | 用浏览器离线打开，或部署到静态网站 |
 
-[查看发布说明](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v0.1.3) · [下载 SHA-256 校验清单](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.3/SHA256SUMS)
+[查看发布说明](https://github.com/ye-hongjiang/pixel-compare/releases/tag/v0.1.4) · [下载 SHA-256 校验清单](https://github.com/ye-hongjiang/pixel-compare/releases/download/v0.1.4/SHA256SUMS)
 <!-- downloads:end -->
 
 ![Pixel Compare 三窗格对比 MSAA 样图，下方红色边缘显示抗锯齿差异](docs/images/pixel-compare.png)
@@ -86,7 +86,7 @@ sudo apt install ./文件名.deb
 ## 选择运行方式
 
 - **Windows x64**　双击 EXE 即可运行。启动时在系统临时目录展开运行库，正常退出后自动清理。下载目录不会生成 DLL。
-- **Linux x64 和 ARM64**　Ubuntu 推荐 DEB，下载后运行 `sudo apt install ./文件名.deb`。目标系统为 Ubuntu 20.04、22.04、24.04 和 26.04 LTS。使用 ZIP 时完整解压，运行其中的 `pixel-compare`。拖动应用标题栏可移动窗口，双击可最大化或还原。窗口未最大化时，拖动四条边或四个角可调整大小。
+- **Linux x64 和 ARM64**　Ubuntu 推荐 DEB，下载后运行 `sudo apt install ./文件名.deb`。目标系统为 Ubuntu 20.04、22.04、24.04 和 26.04 LTS。使用 ZIP 时完整解压，运行其中的 `pixel-compare`。普通窗口顶部为圆角，底部为直角，拖动四条边或四个角可调整大小。拖动应用标题栏可移动窗口，双击可最大化或还原。最大化时四角贴齐屏幕。
 - **网页版**　用桌面 Chrome 打开 HTML 文件，或通过 HTTP / HTTPS 静态托管。浏览器直接在本机处理图片，服务器只提供 HTML 文件。建议使用 HTTPS 以便访问剪贴板和本地文件。
 
 ## 自动更新与历史会话

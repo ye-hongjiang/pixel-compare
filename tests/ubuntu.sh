@@ -14,7 +14,7 @@ check_release() (
   docker cp "$deb" "$cid":/tmp/pixel.deb
   docker exec "$cid" apt-get update -qq
   docker exec -e DEBIAN_FRONTEND=noninteractive "$cid" apt-get install -y --no-install-recommends \
-    /tmp/pixel.deb xvfb xauth fonts-dejavu-core openbox xdotool xclip dbus-x11 python3
+    /tmp/pixel.deb xvfb xauth fonts-dejavu-core openbox xdotool xclip dbus-x11 python3 python3-gi gir1.2-gtk-3.0
   docker exec "$cid" getconf GNU_LIBC_VERSION
   docker cp assets/test "$cid":/work/
   docker cp tests/gtk.sh "$cid":/work/
