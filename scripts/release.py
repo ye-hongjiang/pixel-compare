@@ -35,7 +35,9 @@ def ubuntu_install(version):
     return f"""```bash
 sudo apt update
 sudo apt install ./pixel-compare_{version}_$(dpkg --print-architecture).deb
-```"""
+```
+
+若 APT 提示已安装同一版本，请先退出应用，再用 `sudo apt install --reinstall ./文件名.deb` 安装所选的 DEB。"""
 
 
 def guide(version, root):

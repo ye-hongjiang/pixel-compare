@@ -18,6 +18,8 @@ Windows 轻量版依赖系统 WebView2 Runtime，只交付一个可双击运行�
 
 Linux 两种版本均仅提供 DEB。轻量版按架构提供通用 DEB，目标覆盖 Ubuntu 20.04、22.04、24.04 和 26.04 LTS。每个架构复用同一份安装包。图片计算和编解码依赖静态链接，系统 GTK 3 和 WebKitGTK 4.1 或 4.0 由 APT 解析。
 
+Linux 的两种 DEB 使用同一包名 `pixel-compare`、同一程序名 Pixel Compare 和同一菜单入口。下载文件名区分打包方式。退出应用后可双向覆盖安装，包括同版本切换。安装时替换旧的 `pixel-compare-standalone` 包，保留用户会话，切回轻量版时移除随包安装的 Electron 文件。
+
 Standalone 版随包提供 Electron 和 Chromium，无需安装 WebView2 或 WebKitGTK，不设 30 MB 上限。Windows x64 提供单文件便携 EXE。Linux x64 和 ARM64 各提供一个可离线安装的 DEB，以具备 GTK 3、NSS、音频及图形基础库的标准 Ubuntu 桌面为基线。启动和图片比较不需要下载组件。轻量版和 Standalone 版在同一系统账户下共用桌面最近会话，切换前退出当前版本。
 
 桌面和网页共用界面和比较引擎，历史相互独立。图片、文件名、路径、会话和结果均在本机处理。无需账号、后台接口、云存储、外部 CDN 或遥测。静态服务器不接收用户数据。浏览器缺少可选文件访问能力时仍能手动选图和比较。

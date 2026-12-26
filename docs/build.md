@@ -174,11 +174,13 @@ node tests/windows-icons.cjs (Join-Path $appDir 'PixelCompare/PixelCompare.exe')
 在 Docker 中使用与容器架构匹配的 DEB。以下示例假设输出目录只有当前版本。ARM64 环境改用 `arm64.deb` 结尾的包。
 
 ```bash
-bash tests/ubuntu.sh dist/pixel-compare_*_amd64.deb
+bash tests/ubuntu.sh dist/pixel-compare_*_amd64.deb dist/pixel-compare-standalone_*_amd64.deb
 bash tests/ubuntu.sh dist/pixel-compare-standalone_*_amd64.deb
 ```
 
 [安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。两种版本都用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)从空白会话开始，分别通过左右按钮打开系统文件选择器，加载样图，检查锁定取色、剪贴板、Swap、重启恢复和最大化。
+
+第一条命令按轻量版 → Standalone → 轻量版的顺序覆盖安装，逐次核对包名、唯一菜单入口、运行时文件和界面操作。第二条命令单独检查 Standalone 离线安装。发布前还应从旧的 `pixel-compare-standalone` 迁移，检查旧入口已移除、切换后能重开原会话。
 
 轻量版用 APT 安装同一份 DEB，另测四边和四角拖拽、自绘标题栏按钮，并用 PyGObject 读取虚拟桌面像素，检查普通窗口的顶部圆角、底部直角和最大化后的矩形轮廓。独立版测试先准备图形桌面基础库，再断开容器网络，使用 dpkg 安装 DEB，检查 WebKitGTK 缺席和沙箱助手权限。
 
@@ -196,14 +198,14 @@ bash tests/ubuntu.sh dist/pixel-compare-standalone_*_amd64.deb
 
 - **网页**。只分发 `dist/PixelCompare-<版本>.html`。静态网站以 `text/html; charset=utf-8` 提供页面。无需后端、独立 WASM 文件或跨源隔离头。若配置 CSP，需允许内嵌脚本和样式、WebAssembly、Blob Worker 和 data URL 图片及字体。优先使用 HTTPS。不要直接托管仓库根目录。
 - **Windows x64**。独立版分发 `PixelCompare-<版本>-windows-x64-standalone.exe`，轻量版分发 `PixelCompare-<版本>-windows-x64.exe`。仅轻量版需要 WebView2，无需手动解压。运行时需要可写且允许执行程序的临时目录。
-- **Ubuntu**。在生成 DEB 的构建目录中，按需选择下列一种安装方式。安装后从应用菜单启动。
+- **Ubuntu**。两种打包方式都安装为 `pixel-compare`，共用 `/opt/pixel-compare/` 和菜单中的 Pixel Compare。先退出应用，再选择下列一条命令。切换到同版本轻量版时，`--reinstall` 可避免 APT 跳过安装。
 
 ```bash
 version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
 # 独立版
 sudo dpkg -i "./dist/pixel-compare-standalone_${version}_$(dpkg --print-architecture).deb"
 # 轻量版
-sudo apt install "./dist/pixel-compare_${version}_$(dpkg --print-architecture).deb"
+sudo apt install --reinstall "./dist/pixel-compare_${version}_$(dpkg --print-architecture).deb"
 ```
 
 ## 缓存与故障排查

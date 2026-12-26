@@ -11,7 +11,7 @@ timeout 10 bash -c 'until xdotool get_desktop >/dev/null 2>&1; do sleep 0.1; don
 app=(/opt/pixel-compare/pixel-compare)
 if [[ ${1:-} == standalone ]]; then
   # Only in the offline, disposable root container. Never pass this flag in the package.
-  app=(/opt/pixel-compare-standalone/pixel-compare --no-sandbox)
+  app+=(--no-sandbox)
 fi
 launch() {
   "${app[@]}" &

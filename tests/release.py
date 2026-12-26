@@ -135,6 +135,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertNotIn('libwebkit2gtk-', readme)
                 links = r'\[.*? MB\]\(https://[^)]+\)'
                 self.assertEqual(re.findall(links, readme), re.findall(links, notes))
+                for document in (readme, notes):
+                    self.assertIn('sudo apt install --reinstall', document)
                 self.assertEqual([line for line in notes.splitlines() if line.startswith('#')], [
                     '## v1.2.3', '### 1. 单文件 HTML', '### 2. 桌面应用（GUI）', '### 轻量版依赖与安装'])
                 self.assertLess(notes.index('下载单文件 HTML'), notes.index('### 2.'))

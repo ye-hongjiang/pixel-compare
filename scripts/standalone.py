@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from bundle import BundleInputs, DIST, ROOT, check_cpu
 from desktop import CACHE, compile_exe, digest
-from deb import build_package
+from deb import APP_DIR, build_package
 
 ELECTRON_VERSION = "45.8.2"
 # Release SHASUMS256.txt, also checked against the electron npm checksums.json.
@@ -94,12 +94,11 @@ def build(target, inputs):
             compile_exe(stage, inputs, output, standalone=True)
         else:
             arch = {'linux-x64': 'amd64', 'linux-arm64': 'arm64'}[target]
-            name = 'pixel-compare-standalone'
-            stage_runtime(target, stage / 'opt' / name, inputs)
+            stage_runtime(target, stage / APP_DIR, inputs)
             output = DIST / inputs.names['standalone-' + arch]
             with TemporaryDirectory(dir=DIST) as temporary:
                 deb = Path(temporary) / output.name
-                build_package(stage, inputs.version, arch, deb, DESKTOP_LIBS, name)
+                build_package(stage, inputs.version, arch, deb, DESKTOP_LIBS)
                 deb.replace(output)
     print(digest(output), output.name, flush=True)
 

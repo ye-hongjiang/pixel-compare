@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 # Ubuntu 20.04 has glibc 2.31. Check the actual ELF requirements even when
 # cross-packaging ARM64 on a newer amd64 host.
 GLIBC_CEILING = (2, 31)
+APP_DIR = Path('opt/pixel-compare')
 DESKTOP_LIBS = [
     'libgtk-3-0t64 | libgtk-3-0', 'libglib2.0-0t64 | libglib2.0-0',
     'libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37 (>= 2.38)',
@@ -39,7 +40,7 @@ def package(inputs, files, target, output):
     arch = {'linux-x64': 'amd64', 'linux-arm64': 'arm64'}[target]
     with TemporaryDirectory(prefix='pixelcompare-deb-') as stage:
         base = Path(stage)
-        app = base / 'opt/pixel-compare'
+        app = base / APP_DIR
         app.mkdir(parents=True)
         executable_mode = 0o755
         inputs.verify_files(files, target, executable_mode)
@@ -52,14 +53,16 @@ def package(inputs, files, target, output):
         return deb
 
 
-def build_package(base, version, arch, package_file, libs, name='pixel-compare'):
-    app = base / 'opt' / name
-    label = 'Pixel Compare Standalone' if name.endswith('-standalone') else 'Pixel Compare'
+def build_package(base, version, arch, package_file, libs):
+    app = base / APP_DIR
     depends = [f'libc6 (>= {glibc_floor(app)})', *libs]
     (base / 'DEBIAN').mkdir()
-    (base / 'DEBIAN/control').write_text(f"""Package: {name}
+    # Both variants replace the separate package shipped by older releases.
+    (base / 'DEBIAN/control').write_text(f"""Package: pixel-compare
 Version: {version}
 Architecture: {arch}
+Conflicts: pixel-compare-standalone
+Replaces: pixel-compare-standalone
 Section: graphics
 Priority: optional
 Maintainer: Pixel Compare <pixel-compare@localhost>
@@ -67,11 +70,11 @@ Depends: {', '.join(depends)}
 Description: Compare two local images and inspect individual RGBA differences
 """)
     (base / 'usr/share/applications').mkdir(parents=True)
-    (base / f'usr/share/applications/{name}.desktop').write_text(f"""[Desktop Entry]
+    (base / 'usr/share/applications/pixel-compare.desktop').write_text(f"""[Desktop Entry]
 Type=Application
-Name={label}
-Exec=/opt/{name}/pixel-compare
-Icon=/opt/{name}/pixel-compare.png
+Name=Pixel Compare
+Exec=/{APP_DIR.as_posix()}/pixel-compare
+Icon=/{APP_DIR.as_posix()}/pixel-compare.png
 Terminal=false
 Categories=Graphics;Viewer;
 """)

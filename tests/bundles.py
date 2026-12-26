@@ -11,7 +11,8 @@ from zipfile import ZipFile, ZipInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from bundle import APP, PREFIX, BundleInputs
 from desktop import windows_icon
-from deb import package
+from deb import DESKTOP_LIBS, build_package, package
+from standalone import DESKTOP_LIBS as ELECTRON_LIBS
 
 
 class BundleTests(unittest.TestCase):
@@ -72,6 +73,23 @@ class BundleTests(unittest.TestCase):
                     output = package(self.inputs, files, 'linux-' + cpu, Path(tmp))
                 self.assertEqual(output.name, f'pixel-compare_{self.inputs.version}_{arch}.deb')
                 self.assertEqual(list(Path(tmp).iterdir()), [output])
+
+    def test_linux_package_identity_and_migration(self):
+        for libs in (DESKTOP_LIBS, ELECTRON_LIBS):
+            with self.subTest(standalone=libs is ELECTRON_LIBS), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                with patch('deb.glibc_floor', return_value='2.31'), patch('deb.subprocess.run'):
+                    build_package(base, self.inputs.version, 'amd64', base / 'test.deb', libs)
+                fields = dict(line.split(': ', 1) for line in (base / 'DEBIAN/control').read_text().splitlines())
+                self.assertEqual(fields['Package'], 'pixel-compare')
+                self.assertEqual(fields['Conflicts'], 'pixel-compare-standalone')
+                self.assertEqual(fields['Replaces'], 'pixel-compare-standalone')
+                self.assertEqual('libwebkit2gtk' in fields['Depends'], libs is DESKTOP_LIBS)
+                desktop, = (base / 'usr/share/applications').glob('*.desktop')
+                self.assertEqual(desktop.name, 'pixel-compare.desktop')
+                lines = desktop.read_text().splitlines()
+                self.assertIn('Name=Pixel Compare', lines)
+                self.assertIn('Exec=/opt/pixel-compare/pixel-compare', lines)
 
     def test_application_icons(self):
         sizes = []

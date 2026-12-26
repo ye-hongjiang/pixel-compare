@@ -43,6 +43,8 @@
 sudo apt update
 sudo apt install ./pixel-compare_0.1.6_$(dpkg --print-architecture).deb
 ```
+
+若 APT 提示已安装同一版本，请先退出应用，再用 `sudo apt install --reinstall ./文件名.deb` 安装所选的 DEB。
 <!-- downloads:end -->
 
 ## 许可与分发
