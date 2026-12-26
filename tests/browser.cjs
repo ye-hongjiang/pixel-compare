@@ -373,9 +373,22 @@ async function run(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
  const requests=[]
  const html=fs.readFileSync(file,'utf8')
+ // Hold initialization until the first load message has reached the real worker.
+ const slowBoot=html.replace('async function bootCore(){',`async function bootCore(){
+  await new Promise(resolve=>{
+   const waitForLoad=event=>{
+    if(event.data.kind!=='load')return
+    self.removeEventListener('message',waitForLoad)
+    resolve()
+   }
+   self.addEventListener('message',waitForLoad)
+  })
+ `)
+ assert.notEqual(slowBoot,html)
  const server=createServer((req,res)=>{
   requests.push(req.method+' '+req.url)
   res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'})
+  if(req.url==='/startup')return res.end(slowBoot)
   res.end(req.url==='/scalar'?html.replace('const forceScalar=false','const forceScalar=true'):html)
  })
  server.listen(0,'127.0.0.1')
@@ -384,6 +397,14 @@ async function run(){
  console.log('Browser',await browser.version())
  let p
  try{
+  p=await browser.newPage()
+  p.setDefaultTimeout(8000)
+  await p.goto(url+'startup')
+  await p.click('#new')
+  await pair(p,assets)
+  assert.match(await info(p),/Different\s+6,937/)
+  await p.close()
+  console.log('Image selection during engine startup OK')
   await brandIcons(browser)
   fs.mkdirSync('.build/offline',{recursive:true})
   fs.copyFileSync(file,'.build/offline/app.html')
@@ -401,7 +422,7 @@ async function run(){
   assert.equal(await p.locator('#recent .entry').count(),1)
   const other=await page(browser,url)
   assert.equal(await other.locator('#recent .entry').count(),0)
-  assert.ok(requests.every(v=>['GET /scalar','GET /'].includes(v)),requests.join(','))
+  assert.ok(requests.every(v=>['GET /startup','GET /scalar','GET /'].includes(v)),requests.join(','))
   await other.evaluate(()=>localStorage.setItem('pixel-compare.review.v1',JSON.stringify({saved:[],recent:[{refs:[{name:'old-left.png'},{name:'old-right.png'}],dx:100,dy:50,mode:'Range'}]})))
   await other.reload()
   await other.click('#recent .entry button:first-child')

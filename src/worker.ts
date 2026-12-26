@@ -244,12 +244,13 @@ ticker.port1.onmessage=()=>{
         schedule()
     }catch(error){scope.postMessage({kind:'failure',error:String(error)})}
 }
-bootCore().then(core=>{
+const ready=bootCore().then(core=>{
     wasm=core
     metadata=allocate(metadataWords*4)
     samplePixels=allocate(gridPixels*4)
     validity=allocate(gridPixels)
-    self.onmessage=({data:m})=>{
+    scope.postMessage({kind:'ready'})
+    return ({data:m}:MessageEvent)=>{
         try{
             let t=sessions.get(m.uid)
             if(m.kind==='idle')active=0
@@ -274,5 +275,10 @@ bootCore().then(core=>{
             }
         }catch(error){scope.postMessage({rpc:m.rpc,kind:'failure',error:(error as Error).message})}
     }
-    scope.postMessage({kind:'ready'})
 }).catch(error=>scope.postMessage({kind:'failure',error:String(error)}))
+
+// Listen immediately. Messages arriving during WASM startup resume in FIFO order.
+self.onmessage=async event=>{
+    const handle=await ready
+    if(handle)handle(event)
+}
