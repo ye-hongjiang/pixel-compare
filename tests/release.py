@@ -1,5 +1,6 @@
 """Offline checks for versioned artifacts, links, and the publication gate."""
 import json
+import hashlib
 from pathlib import Path
 import re
 import sys
@@ -114,9 +115,12 @@ class ReleaseTests(unittest.TestCase):
 
     def test_publish_only_after_verifying_the_draft(self):
         version, hashes = prepare(self.root, 'prepare')
+        license_file = self.root / 'LICENSE'
+        license_file.write_bytes(b'Project license')
+        assets = {**hashes, 'LICENSE': hashlib.sha256(license_file.read_bytes()).hexdigest()}
         release = dict(tag_name='v1.2.3', draft=True, target_commitish='head', assets=[
             dict(name=name, state='uploaded', digest='sha256:' + value)
-            for name, value in hashes.items()])
+            for name, value in assets.items()])
         for valid in (False, True):
             expected = release if valid else dict(release, assets=release['assets'][:-1])
             outputs = ['head', '', '{"commit":{"sha":"head"}}', '[]', '{"id":42}', '',
@@ -141,13 +145,16 @@ class ReleaseTests(unittest.TestCase):
                     '## v1.2.3', '### 1. 单文件 HTML', '### 2. 桌面应用（GUI）', '### 轻量版依赖与安装'])
                 self.assertLess(notes.index('下载单文件 HTML'), notes.index('### 2.'))
                 self.assertLess(notes.index('轻量 DEB'), notes.index('### 轻量版依赖与安装'))
-                self.assertEqual(notes.count('/releases/download/v1.2.3/'), 7)
+                self.assertEqual(notes.count('/releases/download/v1.2.3/'), 8)
+                self.assertIn('[GPL-3.0-only](https://github.com/ye-hongjiang/pixel-compare/releases/download/v1.2.3/LICENSE)', notes)
+                self.assertIn('/archive/refs/tags/v1.2.3.tar.gz', notes)
                 self.assertNotIn('zip', notes.lower())
                 for item in ('Standalone', 'Electron', 'WebView2', 'Evergreen Standalone Installer',
                              'WebKitGTK', 'libwebkit2gtk-4.1-0', 'libwebkit2gtk-4.0-37', 'sudo apt install'):
                     self.assertIn(item, notes)
                 self.assertEqual(any('PATCH' in cmd for cmd in calls), valid)
-                self.assertEqual({Path(p).name for p in calls[5][-len(hashes):]}, set(hashes))
+                self.assertEqual({Path(p).name for p in calls[5][-len(assets):]}, set(assets))
+                self.assertEqual(Path(calls[5][-1]), license_file)
 
     def test_existing_tag_is_never_overwritten(self):
         with patch('release.subprocess.check_output', side_effect=[

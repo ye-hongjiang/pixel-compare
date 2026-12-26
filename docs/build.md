@@ -91,7 +91,7 @@ python3 scripts/release.py checksums
 2. 运行 `python3 scripts/release.py check` 检查下载表和清单是否匹配本地文件。执行[自动化回归](#运行测试)，并完成[逐包功能验收](#逐包功能验收)。全部通过后，检查版本和 README 差异，将源码和文档提交并推送到 `main`。不要提交 `dist/` 或本地测试记录。
 3. 仅在正式发布新版本时，使用已获仓库写权限的 [GitHub CLI](https://cli.github.com/) 登录 GitHub.com，运行 `python3 scripts/release.py publish`。该命令再次检查本地文件，要求工作区干净、当前提交与 GitHub 上的 `main` 一致且版本标签尚不存在。
 
-[发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，上传七个交付文件和清单。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
+[发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，上传七个交付文件、校验清单和仓库根目录的 `LICENSE`。发布说明链接到本版许可证附件和对应标签的源码归档。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
 
 ### 逐包功能验收
 

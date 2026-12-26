@@ -44,7 +44,7 @@ def guide(version, root):
     html, table = download_links(version, root)
     return f"""## v{version}
 
-Pixel Compare 提供单文件 HTML 和桌面应用两种使用方式。
+Pixel Compare 采用 [GPL-3.0-only]({RELEASES}/download/v{version}/LICENSE)，可下载[本版源码](https://github.com/{REPO}/archive/refs/tags/v{version}.tar.gz)。应用内可通过 Help → Licenses 离线查看许可全文。
 
 ### 1. 单文件 HTML
 
@@ -170,18 +170,21 @@ def publish(version, hashes):
     refs = api('git/matching-refs/tags/' + tag)
     if any(ref['ref'] == 'refs/tags/' + tag for ref in refs):
         raise ValueError(f'Tag {tag} already exists')
+    license_file = ROOT / 'LICENSE'
+    assets = {**hashes, 'LICENSE': digest(license_file)}
     repo = 'github.com/' + REPO
     created = api('releases', '--method', 'POST', '-f', 'tag_name=' + tag,
                   '-f', 'target_commitish=' + head, '-f', 'name=Pixel Compare ' + version,
                   '-F', 'draft=true', '-f', 'body=' + guide(version, ROOT))
     path = 'releases/' + str(created['id'])
-    run('gh', 'release', 'upload', tag, '--repo', repo, *[str(ROOT / 'dist' / name) for name in hashes])
+    run('gh', 'release', 'upload', tag, '--repo', repo,
+        *[str(ROOT / 'dist' / name) for name in hashes], str(license_file))
     draft = api(path)
     if not draft['draft'] or draft['target_commitish'] != head:
         raise ValueError('Unexpected release target')
-    verify_assets(draft, tag, hashes)
+    verify_assets(draft, tag, assets)
     result = api(path, '--method', 'PATCH', '-F', 'draft=false', '-f', 'make_latest=true')
-    verify_assets(result, tag, hashes)
+    verify_assets(result, tag, assets)
     print(result['html_url'])
 
 
