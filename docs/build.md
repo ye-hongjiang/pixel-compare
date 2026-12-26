@@ -2,7 +2,7 @@
 
 从干净的源码目录开始，进入包含 `src/`、`scripts/`、`desktop/` 和 `assets/` 的仓库根目录。以下命令使用 Bash，脚本保留 LF 换行。Windows 可以使用已启用 Docker 集成的 WSL。版本号取自 [desktop/package.json](../desktop/package.json)。构建过程创建 `.build/` 和 `dist/`。
 
-构建时，[revision.sh](../scripts/revision.sh) 从源码仓库读取 Git HEAD 的完整哈希和提交日期（沿用提交时区），并检查 `src/`、`desktop/`、`scripts/` 和 `assets/fonts/` 下的本地改动。Docker 构建由宿主机读取，容器无需复制 `.git`。桌面打包时，[bundle.py](../scripts/bundle.py) 按目标架构向包内页面写入 Windows x64、Linux x64 或 Linux arm64，独立 HTML 始终显示 Web。若缺少 Git 或提交记录，仍可构建，About 保留版本号和平台，日期和 Commit 标为 Unavailable。
+构建时，[revision.sh](../scripts/revision.sh) 从源码仓库读取 Git HEAD 的完整哈希和提交日期（沿用提交时区），并检查 `LICENSE`、`src/`、`desktop/`、`scripts/` 和 `assets/fonts/` 的本地改动。Docker 构建由宿主机读取，容器无需复制 `.git`。桌面打包时，[bundle.py](../scripts/bundle.py) 按目标架构向包内页面写入 Windows x64、Linux x64 或 Linux arm64，独立 HTML 始终显示 Web。若缺少 Git 或提交记录，仍可构建，About 保留版本号和平台，日期和 Commit 标为 Unavailable。
 
 要让发布包准确标明对应源码，先提交程序和版本号的改动，再从干净的源码目录构建。这样 About 会隐藏 Source 行。若打包时出现 Local changes，之后提交或发布不会自动更新已经生成的文件。
 
@@ -71,7 +71,7 @@ python3 -B scripts/desktop.py linux-x64 linux-arm64
 
 ## 检查产物
 
-- **所有目标**。断网打开 `dist/PixelCompare-<版本>.html`。拖入 [msaa-none.png](../assets/test/msaa-none.png) 和 [msaa.png](../assets/test/msaa.png)，容差设为 0。Compare Info 应显示 409,600 个像素，其中 6,937 个不同，占 1.6936%。在 Help → Licenses 检查字体和第三方库声明。
+- **所有目标**。断网打开 `dist/PixelCompare-<版本>.html`。拖入 [msaa-none.png](../assets/test/msaa-none.png) 和 [msaa.png](../assets/test/msaa.png)，容差设为 0。Compare Info 应显示 409,600 个像素，其中 6,937 个不同，占 1.6936%。在 Help → Licenses 检查项目许可、字体和第三方库声明。
 - **桌面目标**。在对应系统上直接运行 Windows EXE 或安装 Linux DEB 后启动。检查本地选图、自动更新和按路径恢复会话。包结构和架构校验无法覆盖目标系统的启动行为。
 - **完整打包**。所有目标构建完成后执行以下命令。Docker 的 `all` 目标已自动生成清单。下载者将七个文件和清单放在同一目录，切换到该目录执行 `sha256sum -c SHA256SUMS` 即可。
 

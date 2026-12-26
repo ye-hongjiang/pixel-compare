@@ -47,4 +47,6 @@ sudo apt install ./pixel-compare_0.1.6_$(dpkg --print-architecture).deb
 
 ## 许可与分发
 
-像素立方体和[功能图标](docs/architecture.md#功能图标)均由本项目自行绘制。字体和其他依赖的许可见[第三方资源](docs/architecture.md#第三方资源)。仓库尚未声明项目源码的开源许可证，公开分发前仍需明确项目许可。
+Pixel Compare 采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。在应用中打开 **Help → Licenses** 可离线查看许可全文。
+
+像素立方体和[功能图标](docs/architecture.md#功能图标)均由本项目自行绘制。字体和其他[第三方资源](docs/architecture.md#第三方资源)沿用各自的许可。

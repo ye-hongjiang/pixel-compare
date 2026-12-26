@@ -47,7 +47,12 @@ async function page(browser,url,offline=false){
  assert.equal(await p.evaluate(()=>window.clip),summary.join('\n'))
  await p.click('#Help')
  await p.getByRole('button',{name:'Licenses',exact:true}).click()
- assert.match(await p.innerText('#box'),/Third-party licenses[\s\S]+Cascadia Mono[\s\S]+Emscripten/)
+ const pre=p.getByRole('dialog',{name:'Licenses'}).locator('pre')
+ assert.ok(await pre.evaluate(el=>el.scrollTop===0&&el.getBoundingClientRect().top>=0))
+ const licenses=await pre.textContent()
+ assert.ok(licenses.startsWith('Pixel Compare (GPL-3.0-only)'))
+ assert.ok(licenses.includes(fs.readFileSync('LICENSE','utf8').replaceAll('\r\n','\n')))
+ assert.match(licenses,/Third-party licenses[\s\S]+Cascadia Mono[\s\S]+Emscripten/)
  assert.doesNotMatch(await p.innerText('#box'),/BC4 icons|Scooter Software|TBCIMAGES/i)
  await p.click('#box button.primary')
  return p

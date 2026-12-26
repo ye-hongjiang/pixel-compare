@@ -941,7 +941,7 @@ function keyboardHelp(){
  }
  list.append(table);body.append(list,make('p',desktop?'Home reopens the current files at their saved paths.':'Some shortcuts are reserved by the browser.'),
   make('p','Auto Reload watches local files in the visible comparison. Clipboard images do not update.'));
- dialog('Keyboard & Mouse',body,[['OK'],['Licenses',()=>dialog('Third-party licenses',make('pre',$('licenses').textContent))]])
+ dialog('Keyboard & Mouse',body,[['OK'],['Licenses',()=>dialog('Licenses',make('pre',$('licenses').textContent))]])
 }
 function placeMenu(anchor){
  let el=$('menu'),r=anchor.getBoundingClientRect();el.hidden=false;

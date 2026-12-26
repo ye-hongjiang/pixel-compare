@@ -13,7 +13,7 @@ trap cleanup EXIT
 create_builder() {
     id=$(docker run -d --rm --platform linux/amd64 -w /src "$1" sleep infinity)
     containers+=("$id")
-    for dir in scripts src desktop; do docker cp "$dir" "$id":/src/; done
+    for item in LICENSE scripts src desktop; do docker cp "$item" "$id":/src/; done
     docker exec "$id" mkdir -p assets .build/sources dist
     docker exec "$id" apt-get update -qq
 }

@@ -12,7 +12,9 @@
  font-display:block;
 }
 :root{--mono:"Cascadia Mono",ui-monospace,monospace}
-pre{max-width:650px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text} #box p{user-select:text} #work[aria-busy=true] #diff{cursor:progress}
+dialog:has(pre){width:min(702px,94vw)}
+pre{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#box p{user-select:text} #work[aria-busy=true] #diff{cursor:progress}
 *{box-sizing:border-box}
 :root{font:13px/1.3 system-ui,sans-serif;color:#101010;background:#efefef;--paper:#302f25;--line:#a8a8a8;--blue:#cde8ff}
 body{margin:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}

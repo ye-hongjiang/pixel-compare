@@ -91,4 +91,4 @@ Windows 启动器和原生程序使用多尺寸 ICO。页面按当前缩放重�
 ## 第三方资源
 
 - [Cascadia Mono](../assets/fonts/CascadiaMono.woff2) 来自 [Microsoft Cascadia Code v2407.24](https://github.com/microsoft/cascadia-code/releases/tag/v2407.24) 的 `woff2/CascadiaMono.woff2`，使用 [SIL Open Font License 1.1](../assets/fonts/OFL.txt)。字体以 data URL 内嵌。
-- 通过 Help → Licenses 核对字体、图片库、Emscripten 和 musl 的声明。桌面包还包含原生宿主依赖的许可文件。升级依赖时同步更新版本、校验值和随包声明。
+- 独立 HTML 与两种桌面版均内嵌[项目许可证](../LICENSE)。通过 Help → Licenses 可离线阅读 GPL-3.0-only 全文，并核对字体、图片库、Emscripten 和 musl 的声明。桌面包还包含原生宿主依赖的许可文件。升级依赖时同步更新版本、校验值和随包声明。
