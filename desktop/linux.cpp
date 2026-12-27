@@ -186,16 +186,27 @@ static gboolean release(GtkWidget*,GdkEventButton* event,gpointer) {
     host.titlePressed=false;
     return TRUE;
 }
+static GdkAtom uriList() {
+    return gdk_atom_intern_static_string("text/uri-list");
+}
+static gboolean dragMotion(GtkWidget*,GdkDragContext* context,gint,gint,guint time,gpointer) {
+    if (!g_list_find(gdk_drag_context_list_targets(context),uriList())) return FALSE;
+    // WebKit otherwise requests the URI list during hover, before GTK has drop coordinates.
+    auto action=(gdk_drag_context_get_actions(context)&GDK_ACTION_COPY) ? GDK_ACTION_COPY : GdkDragAction(0);
+    gdk_drag_status(context,action,time);
+    return TRUE;
+}
 static gboolean drop(GtkWidget* widget,GdkDragContext* context,gint,gint,guint time,gpointer) {
-    auto uri=gdk_atom_intern_static_string("text/uri-list");
-    if (!g_list_find(gdk_drag_context_list_targets(context),uri)) return FALSE;
-    gtk_drag_get_data(widget,context,uri,time);
+    if (!g_list_find(gdk_drag_context_list_targets(context),uriList())) return FALSE;
+    g_object_set_data(G_OBJECT(context),"pixel-file-drop",GINT_TO_POINTER(1));
+    gtk_drag_get_data(widget,context,uriList(),time);
     return TRUE;
 }
 static void receive(GtkWidget* widget,GdkDragContext* context,gint x,gint y,
                     GtkSelectionData* data,guint,guint time,gpointer) {
-    if (gtk_selection_data_get_target(data)!=gdk_atom_intern_static_string("text/uri-list")) return;
+    if (gtk_selection_data_get_target(data)!=uriList()) return;
     g_signal_stop_emission_by_name(widget,"drag-data-received");
+    if (!g_object_steal_data(G_OBJECT(context),"pixel-file-drop")) return;
     Paths paths;
     auto uris=gtk_selection_data_get_uris(data);
     if (uris) {
@@ -308,6 +319,7 @@ static void activate(GtkApplication* app,gpointer) {
     g_signal_connect(widget,"button-press-event",G_CALLBACK(press),nullptr);
     g_signal_connect(widget,"motion-notify-event",G_CALLBACK(motion),nullptr);
     g_signal_connect(widget,"button-release-event",G_CALLBACK(release),nullptr);
+    g_signal_connect(widget,"drag-motion",G_CALLBACK(dragMotion),nullptr);
     g_signal_connect(widget,"drag-drop",G_CALLBACK(drop),nullptr);
     g_signal_connect(widget,"drag-data-received",G_CALLBACK(receive),nullptr);
     g_signal_connect(win,"window-state-event",G_CALLBACK(state),nullptr);

@@ -145,3 +145,71 @@ double_click_title
 [[ $(window_size) == "$normal_size" ]]
 close
 echo 'GTK restored a locked comparison after Swap and resized from all edges and corners.'
+
+# Use a real GTK source so WebKit cannot silently consume the drop during hover.
+export XDG_CONFIG_HOME="$(mktemp -d)"
+launch
+python3 - <<'PY' &
+import gi, os
+from pathlib import Path
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gdk, Gtk
+
+root = Path(os.environ['XDG_CONFIG_HOME'])
+window = Gtk.Window(title='Image drag source')
+window.set_decorated(False)
+window.set_keep_above(True)
+window.move(10,80)
+source = Gtk.EventBox()
+source.set_size_request(90,65)
+window.add(source)
+source.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [], Gdk.DragAction.COPY)
+source.drag_source_add_uri_targets()
+
+def send_files(widget, context, data, info, time):
+    (root/'requested').touch()
+    data.set_uris([Path(p).as_uri() for p in (root/'paths').read_text().splitlines()])
+
+source.connect('drag-data-get', send_files)
+window.show_all()
+Gtk.main()
+PY
+source_pid=$!
+trap 'kill "$source_pid" 2>/dev/null || true' EXIT
+timeout 15 xdotool search --sync --onlyvisible --limit 1 --name '^Image drag source$'
+drag_images() {
+  local x=$1
+  shift
+  printf '%s\n' "$@" > "$XDG_CONFIG_HOME/paths"
+  rm -f "$XDG_CONFIG_HOME/requested"
+  xdotool mousemove 43 110 mousedown 1 sleep 0.2 mousemove 83 110 sleep 0.3 \
+    mousemove 90 350 sleep 0.2 mousemove 220 350 sleep 0.4 \
+    mousemove --window "$win" "$x" 320 sleep 0.5
+  test ! -e "$XDG_CONFIG_HOME/requested"
+  xdotool mouseup 1 sleep 1 windowactivate --sync "$win"
+  test -e "$XDG_CONFIG_HOME/requested"
+}
+check_pair() {
+  python3 - "$XDG_CONFIG_HOME/Pixel Compare/sessions.json" "$1" "$2" <<'PY'
+import json, sys, time
+from pathlib import Path
+for _ in range(50):
+    file = Path(sys.argv[1])
+    recent = json.loads(file.read_text())['recent'] if file.exists() else []
+    if recent and [r['path'] for r in recent[0]['refs']] == sys.argv[2:]:
+        break
+    time.sleep(0.1)
+else:
+    raise AssertionError('Dropped files were not loaded on the expected sides')
+PY
+}
+click 442 130
+drag_images 360 "$HOME/left.png" "$HOME/right.png"
+check_pair "$HOME/left.png" "$HOME/right.png"
+xdotool key ctrl+w sleep 0.5 key ctrl+n sleep 0.5
+# Reverse the order so the previous history entry cannot satisfy this check.
+drag_images 1080 "$HOME/left.png"
+drag_images 360 "$HOME/right.png"
+check_pair "$HOME/right.png" "$HOME/left.png"
+close
+echo 'GTK accepted paired and single image drops on the intended sides.'
