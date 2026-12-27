@@ -160,37 +160,38 @@ struct Windows {
 };
 static Windows* host;
 
-struct FileDrop final : IDropTarget {
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id,void** out) override {
-        *out=nullptr;
-        if (id!=IID_IUnknown && id!=IID_IDropTarget) return E_NOINTERFACE;
-        *out=this; return S_OK;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override {return 2;}
-    ULONG STDMETHODCALLTYPE Release() override {return 1;}
-    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject*,DWORD,POINTL,DWORD* effect) override {*effect&=DROPEFFECT_COPY;return S_OK;}
-    HRESULT STDMETHODCALLTYPE DragOver(DWORD,POINTL,DWORD* effect) override {*effect&=DROPEFFECT_COPY;return S_OK;}
-    HRESULT STDMETHODCALLTYPE DragLeave() override {return S_OK;}
-    HRESULT STDMETHODCALLTYPE Drop(IDataObject* obj,DWORD,POINTL pos,DWORD* effect) override {
-        FORMATETC format{CF_HDROP,nullptr,DVASPECT_CONTENT,-1,TYMED_HGLOBAL};
-        STGMEDIUM data{};
-        *effect=DROPEFFECT_NONE;
-        if (ready && SUCCEEDED(obj->GetData(&format,&data))) {
-            auto h=static_cast<HDROP>(data.hGlobal);
-            Paths paths;
-            wchar_t path[32768];
-            for (UINT i=0;i<3 && DragQueryFileW(h,i,path,32768);++i) paths.push_back(utf8(path));
-            ReleaseStgMedium(&data);
-            POINT p{pos.x,pos.y};
-            ScreenToClient(frame,&p);
-            double factor=96.0/GetDpiForWindow(frame);
-            host->send({"drop",{host->files.selected(paths),p.x*factor,p.y*factor}});
-            *effect=DROPEFFECT_COPY;
+// Only WebView2 can supply the native file objects. The message contains
+// CSS coordinates, never a path that the page could choose to authorize.
+static void dropped(ICoreWebView2WebMessageReceivedEventArgs* args,const string& payload) {
+    if (!ready) return;
+    auto pos=json::parse(payload,nullptr,false);
+    if (!pos.is_array() || pos.size()!=2 || !pos[0].is_number() || !pos[1].is_number()) return;
+    ICoreWebView2WebMessageReceivedEventArgs2* extended=nullptr;
+    if (FAILED(args->QueryInterface(IID_ICoreWebView2WebMessageReceivedEventArgs2,reinterpret_cast<void**>(&extended)))) return;
+    ICoreWebView2ObjectCollectionView* objects=nullptr;
+    auto status=extended->get_AdditionalObjects(&objects);
+    extended->Release();
+    if (FAILED(status) || !objects) return;
+    UINT32 count=0;
+    Paths paths;
+    if (SUCCEEDED(objects->get_Count(&count)) && count<=2) {
+        for (UINT32 i=0;i<count;++i) {
+            IUnknown* item=nullptr;
+            if (FAILED(objects->GetValueAtIndex(i,&item)) || !item) break;
+            ICoreWebView2File* file=nullptr;
+            status=item->QueryInterface(IID_ICoreWebView2File,reinterpret_cast<void**>(&file));
+            item->Release();
+            if (FAILED(status)) break;
+            LPWSTR path=nullptr;
+            status=file->get_Path(&path);
+            file->Release();
+            if (SUCCEEDED(status) && path && fs::path(path).is_absolute()) paths.push_back(utf8(path));
+            CoTaskMemFree(path);
         }
-        return S_OK;
     }
-};
-static FileDrop drop;
+    objects->Release();
+    if (count && paths.size()==count) host->send({"drop",{host->files.selected(paths),pos[0],pos[1]}});
+}
 
 static void resize() {
     RECT rect;
@@ -202,7 +203,8 @@ static void message(ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     if (SUCCEEDED(args->get_Source(&source)) && !wcscmp(source,origin) &&
         SUCCEEDED(args->TryGetWebMessageAsString(&value))) {
         // A native modal dialog must run outside the WebView2 callback.
-        PostMessageW(frame,receive,0,reinterpret_cast<LPARAM>(new string(utf8(value))));
+        if (!wcsncmp(value,L"drop:",5)) dropped(args,utf8(value+5));
+        else PostMessageW(frame,receive,0,reinterpret_cast<LPARAM>(new string(utf8(value))));
     }
     CoTaskMemFree(source); CoTaskMemFree(value);
 }
@@ -242,7 +244,7 @@ static void created(HRESULT status,ICoreWebView2Controller* ctl) {
     check(ctl->get_CoreWebView2(&view));
     ICoreWebView2Controller4* ctl4=nullptr;
     check(ctl->QueryInterface(IID_ICoreWebView2Controller4,reinterpret_cast<void**>(&ctl4)));
-    check(ctl4->put_AllowExternalDrop(FALSE)); ctl4->Release();
+    check(ctl4->put_AllowExternalDrop(TRUE)); ctl4->Release();
     ICoreWebView2Settings* settings=nullptr;
     check(view->get_Settings(&settings));
     settings->put_AreDefaultContextMenusEnabled(FALSE);
@@ -294,7 +296,6 @@ static LRESULT CALLBACK process(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
             return 0;
         case WM_DESTROY:
             while (!host->watches.empty()) host->unwatch(host->watches.begin()->first);
-            RevokeDragDrop(hwnd);
             if (controller) controller->Close();
             PostQuitMessage(0);return 0;
     }
@@ -317,7 +318,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     RegisterClassW(&wc);
     frame=CreateWindowW(name,L"Pixel Compare",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,
         std::min(1440,GetSystemMetrics(SM_CXSCREEN)),std::min(980,GetSystemMetrics(SM_CYSCREEN)),nullptr,nullptr,instance,nullptr);
-    check(RegisterDragDrop(frame,&drop));
     SetTimer(frame,2,30000,nullptr);
     check(CreateCoreWebView2EnvironmentWithOptions(nullptr,(config/L"WebView2").c_str(),nullptr,
         HANDLER(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler,initialized)));

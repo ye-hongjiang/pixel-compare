@@ -1,4 +1,4 @@
-// Embedded only in the native application. No native path comes from an HTML File.
+// Embedded only in the native application. The host resolves native paths.
 async function runDesktop(start) {
     const edge = window.chrome?.webview
     const port = edge || window.webkit.messageHandlers.pixel
@@ -25,7 +25,20 @@ async function runDesktop(start) {
         if (error) call?.reject(new Error(error))
         else call?.resolve(value)
     }
-    if (edge) edge.addEventListener('message', e => window.pixelReply(e.data))
+    if (edge) {
+        edge.addEventListener('message', e => window.pixelReply(e.data))
+        window.addEventListener('drop', e => {
+            const files = Array.from(e.dataTransfer?.files || [])
+            // Leave tab/history drags and the existing too-many-files error to the UI.
+            if (!files.length || files.length > 2) return
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            const pane = e.target.closest('#left,#right,#diff,#home')
+            pane?.classList.remove('over')
+            if (!pane || !e.isTrusted || document.querySelector('#box').open) return
+            edge.postMessageWithAdditionalObjects('drop:' + JSON.stringify([e.clientX,e.clientY]),files)
+        },true)
+    }
     const history = await request('history')
     const png = async (op,blob) => {
         const reader = new FileReader()

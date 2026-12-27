@@ -34,6 +34,8 @@
 
 ### 桌面
 
+Windows 轻量版由 WebView2 接收拖入的文件。页面只在 Home 或图像窗格收到真实拖放时将文件对象和落点传给宿主。宿主核对页面来源，从 WebView2 文件对象读取绝对路径，拒绝用页面提供的路径字符串授予读取权限。
+
 Standalone 由 [Electron 主进程](../desktop/main.cjs)创建窗口并加载本地文件。[预加载脚本](../desktop/preload.cjs)用 contextBridge 提供固定接口，渲染器开启沙箱与上下文隔离，关闭 Node 集成。主进程验证调用页面和路径，系统选择器、真实拖放与历史可授权文件，拒绝网页导航、弹窗和外部网络请求。Linux 使用自绘标题栏，窗口边缘由 Electron 和窗口管理器处理。两个桌面版本共享会话文件，Standalone 通过 fs.watch 监测目录变更。
 
 轻量版的 [Windows 宿主](../desktop/windows.cpp)使用 Win32 与系统 WebView2。窗口只加载映射到内存请求处理器的本地页面，拦截 HTTP 和 HTTPS 请求，拒绝其他导航及新窗口。应用不启动 HTTP 服务。[Linux 宿主](../desktop/linux.cpp)使用 GTK 3 和临时 WebKitGTK 上下文，以 `about:blank` 加载本地内容，启用网页进程沙箱并阻止后续导航。Linux 窗口保留 GTK 客户端装饰，由 GTK 管理四边和四角的调整大小区域。原生标题栏控件保持隐藏，页面绘制标题栏和按钮，宿主处理窗口移动、最大化与还原。

@@ -33,6 +33,8 @@ async function launch(){
  assert.equal(await p.isVisible('#titlebar'),process.platform==='linux')
  const rejected=await p.evaluate(async path=>{
   const api=window.pixelDesktop
+  // A page-supplied path without a native file object must not grant access.
+  window.chrome?.webview?.postMessage('drop:'+JSON.stringify([1,1,path]))
   const attempts=[api.stat(path),api.read(path,1,1),
     api.save(JSON.stringify({recent:[{refs:[{path},null]}],saved:[]}))]
   return (await Promise.allSettled(attempts)).map(r=>r.status)
@@ -62,10 +64,13 @@ async function openPair(separate=false){
   await p.waitForSelector('#Info:enabled')
   return
  }
- await p.evaluate(paths=>{
-  const rect=document.querySelector('#left').getBoundingClientRect()
-  window.pixelReply(['drop',[paths,rect.x+10,rect.y+10]])
- },[left,right])
+ const {x,y}=await p.locator('#left').boundingBox()
+ const cdp=await p.context().newCDPSession(p)
+ try{
+  const data={items:[],files:[left,right],dragOperationsMask:1}
+  for(const type of ['dragEnter','dragOver','drop'])
+   await cdp.send('Input.dispatchDragEvent',{type,x:x+10,y:y+10,data})
+ }finally{await cdp.detach()}
  await p.waitForSelector('#Info:enabled')
 }
 async function point(n){
@@ -76,9 +81,6 @@ async function close(){await app.close();app=null}
 async function run(){
  save(left,10);save(right,20)
  fs.mkdirSync(profile)
- fs.writeFileSync(path.join(profile,'sessions.json'),JSON.stringify({
-  recent:[{refs:[left,right].map(file=>({name:path.basename(file),path:file}))}],saved:[]
- }))
  try{
   await launch()
   await p.click('#Help + #About')
