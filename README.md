@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ye-hongjiang.github.io/pixel-compare/"><strong>在线使用</strong></a> ·
   <a href="#安装与使用">安装与使用</a> ·
   <a href="#许可与分发">许可与分发</a>
 </p>

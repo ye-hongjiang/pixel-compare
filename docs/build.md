@@ -93,6 +93,14 @@ python3 scripts/release.py checksums
 
 [发布脚本](../scripts/release.py) 在 `ye-hongjiang/pixel-compare` 创建草稿，上传七个交付文件、校验清单和仓库根目录的 `LICENSE`。发布说明链接到本版许可证附件和对应标签的源码归档。远端文件名、数量及 SHA-256 均匹配后，才将草稿发布为最新正式版。上传或验证失败时检查 GitHub 的草稿和错误信息，确认后再清理未完成的草稿并重试。脚本不会替换已发布的版本。派生仓库应先修改脚本中的 `REPO`。
 
+### 同步到 GitHub Pages
+
+正式版发布后，[Pages 工作流](../.github/workflows/pages.yml) 自动读取 GitHub 标记为 Latest 的正式版，下载对应的单文件 HTML 和 `SHA256SUMS`。HTML 的 SHA-256 必须同时匹配清单和 GitHub 附件摘要。工作流仅将这份 HTML 作为 `index.html` 部署到[在线版](https://ye-hongjiang.github.io/pixel-compare/)，随后从公网读取页面并再次校验。推送源码、保存草稿和发布预发布版均不会触发部署。
+
+发布后在 Actions 中确认 **Publish HTML to GitHub Pages** 成功。用新的桌面浏览器配置打开 README 顶部的「在线使用」，核对 About 版本、左右选图、样图统计和导出。若同步失败，先检查日志和附件，修复后在该工作流选择 **Run workflow**，从 `main` 重新同步当前正式版，无需重发 Release。
+
+首次配置时，在 **Settings → Pages** 选择 **GitHub Actions** 作为来源。若 `github-pages` 环境限制部署来源，允许 `main` 分支和 `v*.*.*` 标签。派生仓库请一并调整 README 和本文中的在线地址。
+
 ### 离线验收
 
 **宿主机保持联网。** 验收的是应用能否仅靠本地资源启动、打开图片、比较和导出，以及能否在 Help → Licenses 阅读许可全文。只隔离被测浏览器上下文、应用进程或 Linux 测试环境。无需关闭网卡、断开 Wi-Fi、修改系统代理或全局防火墙。构建时下载依赖、首次安装轻量版运行库和上传 Release 可以使用网络。
