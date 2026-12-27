@@ -118,6 +118,8 @@ python3 scripts/release.py checksums
 
 每个成品从空白会话开始，使用独立测试配置和样图副本。先检查 Home 可见且可操作，再依次验证下列功能。
 
+Windows 上建议用专门的测试账户验收两个便携包。轻量版从进程的 `APPDATA` 读取会话目录，Standalone 使用 Electron 的 `userData`。**仅修改子进程的 `APPDATA` 不能保证隔离 Standalone 的历史。** 便携启动器不会转发 `--user-data-dir`。先确认实际使用的 `Pixel Compare/sessions.json` 是本次测试专用文件，再执行删除或清空操作。若已有个人记录，换用空白的测试账户。解包回归可直接向 Electron 指定临时目录，并核对 `app.getPath('userData')`。
+
 - [ ] **左右选图**。点击 Start new session，分别点击 Open Left Image 和 Open Right Image，通过真实文件选择器依次打开 [msaa-none.png](../assets/test/msaa-none.png) 和 [msaa.png](../assets/test/msaa.png)。第一张应立即显示，第二张加载后核对两侧文件信息、三窗格和 Compare Info。未翻转、容差为 0 时应有 6,937 个差异像素（1.6936%）。
 - [ ] **其他输入与错误处理**。逐侧测试文件夹按钮、`Ctrl+O`、单图及双图拖放、粘贴、替换和取消。覆盖 PNG、JPEG、BMP、损坏和超限文件，失败后原比较仍可用。
 - [ ] **比较与视图**。按[可复核的用例](requirements.md#可复核的用例)检查 Tol、Range、Blend、容差、灰度、混合权重、透明像素和不同尺寸。检查 Swap、水平及垂直翻转、三图联动缩放和平移、1:1、Fit 和分隔线。
