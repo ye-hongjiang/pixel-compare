@@ -161,6 +161,13 @@ async function run(){
   assert.equal(await p.locator('#tabs button').nth(1).getAttribute('class'),'on')
   assert.equal(await p.getAttribute('#path0','title'),right)
   assert.equal(await p.getAttribute('#path1','title'),left)
+  const tabs=p.locator('#tabs button[draggable]')
+  const active=await tabs.last().getAttribute('title')
+  assert.notEqual(await tabs.first().getAttribute('title'),active)
+  await tabs.first().dragTo(tabs.last())
+  assert.equal(await tabs.first().getAttribute('title'),active)
+  assert.equal(await tabs.first().getAttribute('class'),'on')
+  console.log('Internal tab drag preserved the active comparison OK')
   assert.deepEqual(errors,[])
   console.log('Swapped duplicate tabs reopen in the recorded order OK')
  }catch(e){

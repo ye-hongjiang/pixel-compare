@@ -8,6 +8,8 @@ ipcRenderer.on('maximized',(_event,value)=>maximized?.(value))
 window.addEventListener('dragover',event=>event.preventDefault(),true)
 window.addEventListener('drop',async event=>{
   event.preventDefault()
+  // Internal tab drags carry text/tab and must reach the tab strip.
+  if(!event.dataTransfer?.files.length)return
   event.stopImmediatePropagation()
   if(!event.isTrusted||!drop)return
   const paths=Array.from(event.dataTransfer.files,file=>webUtils.getPathForFile(file))
