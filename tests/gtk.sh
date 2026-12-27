@@ -115,6 +115,30 @@ click 97 208
 sleep 2
 xdotool key ctrl+c sleep 0.3
 timeout 4 xclip -selection clipboard -o | grep 'Right: RGBA'
+# The system clipboard must expose a PNG, and Ctrl+V must replace only the left image.
+click 545 53
+sleep 1
+timeout 5 xclip -selection clipboard -o -t image/png > "$HOME/copied.png"
+python3 - "$HOME/copied.png" "$HOME/left.png" <<'PY'
+import sys, gi
+gi.require_version('GdkPixbuf', '2.0')
+from gi.repository import GdkPixbuf
+def pixels(file):
+    return GdkPixbuf.Pixbuf.new_from_file(file).add_alpha(False,0,0,0).get_pixels()
+assert pixels(sys.argv[1]) == pixels(sys.argv[2])  # Right is the original left after Swap.
+PY
+click 412 410
+xdotool key ctrl+v
+python3 - "$profile/sessions.json" "$HOME/left.png" <<'PY'
+import json, sys, time
+for _ in range(80):
+    left, right = json.load(open(sys.argv[1]))['recent'][0]['refs']
+    if left.get('key')=='clipboard:' and right.get('path')==sys.argv[2]:
+        break
+    time.sleep(0.1)
+else:
+    raise AssertionError('Pasting the copied image did not replace only the selected pane')
+PY
 if [[ ${1:-} == standalone ]]; then
   click 1370 16
   [[ $(window_size) == 1680x1100 ]]

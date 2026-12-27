@@ -46,6 +46,14 @@ async function runDesktop(start) {
         history: () => history,
         save: raw => request('save',raw),
         pick: () => request('pick'),
+        pasteImage: edge ? null : async () => {
+            const encoded = await request('paste')
+            if (!encoded) return null
+            const bytes = atob(encoded)
+            const data = new Uint8Array(bytes.length)
+            for (let i=0; i<bytes.length; ++i) data[i] = bytes.charCodeAt(i)
+            return new File([data], 'clipboard')
+        },
         onDrop: fn => { drop = fn },
         setIcon: png => { if (edge) request('icon',png.split(',')[1]) },
         stat: path => request('stat',path),

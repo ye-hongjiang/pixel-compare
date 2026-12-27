@@ -775,17 +775,24 @@ function openFiles(files:DiskImage[],i:number,fromClipboard=false,handles:Handle
  return result
 }
 
-document.addEventListener('paste',e=>{
+document.addEventListener('paste',async e=>{
  if(!(e.target instanceof HTMLElement))return
  if($('box').open||e.target.isContentEditable||e.target.closest?.('input,textarea'))return;
  const data=e.clipboardData;
  if(!data)return;
- const image=[...data.items].find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()
+ if(!home&&focusSide===2)return note('Click the left or right image pane, then press Ctrl+V.');
+ let image=[...data.items].find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()
   ||[...data.files].find(file=>file.type.startsWith('image/'));
+ if(!image&&e.isTrusted&&desktop?.pasteImage){
+  e.preventDefault()
+  const tab=s,side=focusSide,fromHome=home
+  try{image=await desktop.pasteImage()||undefined}
+  catch(error){return note(error.message)}
+  if(tab!==s||side!==focusSide||home!==fromHome||$('box').open)return
+ }
  if(!image){if(!home&&focusSide<2)note('No image on the clipboard.');return}
  $('notice').hidden=true;
  e.preventDefault();
- if(!home&&focusSide===2)return note('Click the left or right image pane, then press Ctrl+V.');
  openFiles([image],home?0:focusSide,true)
 });
 function swap(){

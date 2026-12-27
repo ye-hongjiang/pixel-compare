@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <dlfcn.h>
 #include <gtk/gtk.h>
@@ -52,6 +53,7 @@ struct Linux {
     GtkWindow* window=nullptr;
     WebKitWebView* web=nullptr;
     bool ready=false;
+    gint64 pasteDeadline=0;
     bool loading=true;
     bool titlePressed=false;
     int titleX=0, titleY=0;
@@ -106,6 +108,7 @@ struct Linux {
         else gtk_window_maximize(window);
     }
     void quit(){gtk_widget_destroy(GTK_WIDGET(window));}
+    void paste(int id);
     void control(const string& op,const json& args) {
         auto cb=gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
         if (op=="text") gtk_clipboard_set_text(cb,args.at(2).get<string>().c_str(),-1);
@@ -130,6 +133,36 @@ struct Linux {
     }
 };
 static Linux host;
+// WebKitGTK can deliver a trusted paste event with an empty DataTransfer.
+// Only a native Ctrl+V authorizes one image request. Never read clipboard paths.
+static gboolean keyPress(GtkWidget*,GdkEventKey* event,gpointer) {
+    auto mods=event->state & gtk_accelerator_get_default_mod_mask();
+    bool paste=mods==GDK_CONTROL_MASK && gdk_keyval_to_lower(event->keyval)==GDK_KEY_v;
+    host.pasteDeadline=paste ? g_get_monotonic_time()+2*G_TIME_SPAN_SECOND : 0;
+    return FALSE;
+}
+void Linux::paste(int id) {
+    auto deadline=pasteDeadline;
+    pasteDeadline=0;
+    if (g_get_monotonic_time()>deadline || !gtk_window_is_active(window))
+        throw std::runtime_error("Press Ctrl+V to paste an image.");
+    auto cb=gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    gtk_clipboard_request_targets(cb,[](GtkClipboard* cb,GdkAtom* targets,gint count,gpointer key){
+        for (auto mime:{"image/png","image/jpeg","image/bmp"}) {
+            auto target=gdk_atom_intern_static_string(mime);
+            if (count<=0 || std::find(targets,targets+count,target)==targets+count) continue;
+            gtk_clipboard_request_contents(cb,target,[](GtkClipboard*,GtkSelectionData* data,gpointer key){
+                int size=gtk_selection_data_get_length(data);
+                int id=GPOINTER_TO_INT(key);
+                if (size>256*1024*1024) host.send({id,nullptr,"Clipboard image exceeds 256 MiB."});
+                else if (size>0) host.send({id,take(g_base64_encode(gtk_selection_data_get_data(data),size))});
+                else host.send({id,nullptr});
+            },key);
+            return;
+        }
+        host.send({GPOINTER_TO_INT(key),nullptr});
+    },GINT_TO_POINTER(id));
+}
 void Linux::watch(const string& name,int id) {
     if (watches.size()>=2 || watches.count(id)) return;
     auto file=g_file_new_for_path(name.c_str());
@@ -316,6 +349,7 @@ static void activate(GtkApplication* app,gpointer) {
     g_signal_connect(manager,"script-message-received::pixel",G_CALLBACK(message),nullptr);
     webkit_user_content_manager_register_script_message_handler_fn(manager,"pixel");
     g_signal_connect(widget,"decide-policy",G_CALLBACK(policy),nullptr);
+    g_signal_connect(widget,"key-press-event",G_CALLBACK(keyPress),nullptr);
     g_signal_connect(widget,"button-press-event",G_CALLBACK(press),nullptr);
     g_signal_connect(widget,"motion-notify-event",G_CALLBACK(motion),nullptr);
     g_signal_connect(widget,"button-release-event",G_CALLBACK(release),nullptr);

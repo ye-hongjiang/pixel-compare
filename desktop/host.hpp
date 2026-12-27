@@ -151,6 +151,9 @@ void dispatch(UI& ui, const string& message) {
         }
         else if (op=="unwatch") ui.unwatch(args.at(2).get<int>());
         else if (op=="read") result=ui.encode(ui.files.read(args));
+#ifndef _WIN32
+        else if (op=="paste") { ui.paste(id); return; }
+#endif
         else if (op=="export") {
             auto path=ui.destination();
             if (!path.empty()) ui.files.exportPng(path,ui.decode(args.at(2).get<string>()));

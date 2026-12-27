@@ -8,6 +8,7 @@ interface Desktop {
         onMaximized(notify:(maximized:boolean)=>void):void
     }|null
     pick():Promise<string[]>
+    pasteImage?:(()=>Promise<File|null>)|null
     onDrop(fn:(paths:string[],x:number,y:number)=>void):void
     setIcon(png:string):void
     exportPng(blob:Blob):Promise<void>

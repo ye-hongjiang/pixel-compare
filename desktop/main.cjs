@@ -1,5 +1,5 @@
 'use strict'
-const {app,BrowserWindow,ipcMain,session,dialog,clipboard,nativeImage}=require('electron')
+const {app,BrowserWindow,ipcMain,session,dialog,clipboard,ClipboardItem,nativeImage}=require('electron')
 const path=require('node:path')
 const {fileURLToPath}=require('node:url')
 const fs=require('node:fs')
@@ -94,7 +94,10 @@ handle('text',text=>clipboard.writeText(text))
 handle('png',async(action,data)=>{
   const bytes=Buffer.from(data)
   if(bytes.length<8||bytes.readBigUInt64BE()!==0x89504e470d0a1a0an)throw Error('Invalid PNG.')
-  if(action==='copy')return clipboard.writeImage(nativeImage.createFromBuffer(bytes))
+  if(action==='copy'){
+    const png=new Blob([bytes],{type:'image/png'})
+    return clipboard.write([new ClipboardItem({'image/png':png})])
+  }
   const {filePath,canceled}=await dialog.showSaveDialog(win,{
     defaultPath:'diff.png',filters:[{name:'PNG',extensions:['png']}]
   })

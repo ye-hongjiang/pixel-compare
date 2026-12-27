@@ -193,7 +193,7 @@ bash tests/ubuntu.sh dist/pixel-compare_*_amd64.deb dist/pixel-compare-standalon
 bash tests/ubuntu.sh dist/pixel-compare-standalone_*_amd64.deb
 ```
 
-[安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。两种版本都用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)从空白会话开始，分别通过左右按钮打开系统文件选择器，加载样图，检查锁定取色、剪贴板、Swap、重启恢复和最大化。
+[安装回归](../tests/ubuntu.sh)默认依次测试 Ubuntu 20.04、22.04、24.04 和 26.04，可以在包路径后指定一个或多个版本。两种版本都用 Xvfb、Openbox 和 [GTK 交互脚本](../tests/gtk.sh)从空白会话开始，分别通过左右按钮打开系统文件选择器，加载样图，检查锁定取色、Swap、重启恢复和最大化。重开后复制右图，从系统剪贴板读出 PNG 与样图逐像素比较，再按 `Ctrl+V` 粘贴到左侧，确认只有左侧变为剪贴板来源。
 
 第一条命令按轻量版 → Standalone → 轻量版的顺序覆盖安装，逐次核对包名、唯一菜单入口、运行时文件和界面操作。第二条命令单独检查 Standalone 离线安装。发布前还应从旧的 `pixel-compare-standalone` 迁移，检查旧入口已移除、切换后能重开原会话。
 
